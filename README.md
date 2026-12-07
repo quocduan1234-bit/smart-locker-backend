@@ -48,10 +48,10 @@ smart-locker-backend/
 ├── database.js                 # Khởi tạo cơ sở dữ liệu SQLite (locker.db)
 ├── server.js                   # Máy chủ Express chính & các tuyến REST API
 ├── syncWorker.js               # Tác vụ chạy ngầm đồng bộ trạng thái Cloud <-> SQLite
-├── .env.example                # Tệp mẫu cấu hình biến môi trường
-├── .gitignore                  # Danh sách tệp bỏ qua khi đẩy lên Git
+├── .env.example                # Tệp mẫu cấu hình biến môi trường _______________________________________CÁI NÀY THAY ĐUÔI .env.example bằng .env
+├── .gitignore                  # Danh sách tệp bỏ qua khi đẩy lên Git____________________________________XOÁ CÁI NÀY KHI CÀI VỀ MÁY
 ├── package.json                # Khai báo thư viện phụ thuộc của Node.js
-└── README.md                   # Tài liệu hướng dẫn dự án
+└── README.md                   # Tài liệu hướng dẫn dự án________________________________________________XOÁ CÁI NÀY KHI CÀI VỀ MÁY
 ```
 
 ---
