@@ -62,12 +62,12 @@ Hệ thống giao tiếp thông qua 6 feed ở chế độ **Private** trên Ada
 
 | STT | Tên Feed (Key) | Chiều truyền | Định dạng & Giá trị chuẩn |
 | :-: | :--- | :--- | :--- |
-| **1** | `locker-status` | ESP32 $\rightarrow$ Cloud | Chuỗi trạng thái FSM: `AVAILABLE`, `REGISTERING`, `OCCUPIED`, `RETURNING` |
-| **2** | `door-status` | ESP32 $\rightarrow$ Cloud | Trạng thái cảm biến từ MC-38: `OPEN` (hoặc `OPENED`), `CLOSED` |
-| **3** | `face-status` | ESP32 $\rightarrow$ Cloud | Tiến trình quét khuôn mặt: `SCANNING`, `SUCCESS`, `FAILED`, `TIMEOUT` |
-| **4** | `command` | Backend $\rightarrow$ ESP32 | JSON điều khiển: `{"command_id":"...","session_id":"...","action":"REGISTER","timestamp":...}` |
-| **5** | `device-status` | ESP32 $\rightarrow$ Cloud | Tình trạng hoạt động thiết bị: `online`, `offline` |
-| **6** | `event-log` | ESP32 $\rightarrow$ Cloud | Bản tin lưu vết sự kiện từ phần cứng |
+| **1** | `locker-status` | ESP32 tới Cloud | Chuỗi trạng thái FSM: `AVAILABLE`, `REGISTERING`, `OCCUPIED`, `RETURNING` |
+| **2** | `door-status` | ESP32 tới Cloud | Trạng thái cảm biến từ MC-38: `OPEN` (hoặc `OPENED`), `CLOSED` |
+| **3** | `face-status` | ESP32 tới Cloud | Tiến trình quét khuôn mặt: `SCANNING`, `SUCCESS`, `FAILED`, `TIMEOUT` |
+| **4** | `command` | Backend tới ESP32 | JSON điều khiển: `{"command_id":"...","session_id":"...","action":"REGISTER","timestamp":...}` |
+| **5** | `device-status` | ESP32 tới Cloud | Tình trạng hoạt động thiết bị: `online`, `offline` |
+| **6** | `event-log` | ESP32 tới Cloud | Bản tin lưu vết sự kiện từ phần cứng |
 
 ---
 
