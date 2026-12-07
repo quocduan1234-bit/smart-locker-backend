@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Locker - Locker 01</title>
+    <link rel="stylesheet" href="/css/user_style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="card">
+        <div class="row-between">
+          <span class="logo"></span>
+          <span class="badge-ready">Sẵn sàng</span>
+        </div>
+        <h1>Smart Locker - Locker 01</h1>
+        <p class="sub">Đề tài nhóm 12</p>
+      </header>
+
+      <section class="card">
+        <div class="row-between border-b">
+          <h3>Trạng thái thời gian thực</h3>
+          <small class="live">TRỰC TIẾP</small>
+        </div>
+        <div class="row-between border-b">
+          <span class="icon-lock">Trạng thái tủ</span>
+          <span id="locker-state" class="status status-available"
+            >Đang tải...</span
+          >
+        </div>
+        <div class="row-between">
+          <span class="icon-door">Trạng thái cửa</span>
+          <span id="door-status" class="badge-door">Đang tải...</span>
+        </div>
+      </section>
+
+      <section class="card" id="register-section">
+        <h3><span class="step blue">01</span> Đăng ký gửi đồ</h3>
+        <p class="sub">
+          Nhập thông tin và hướng mặt vào camera trên tủ trong 30 giây
+        </p>
+        <label>Họ và tên *</label>
+        <input type="text" id="user-name" placeholder="Nguyễn Văn A" />
+        <label>Số điện thoại *</label>
+        <input type="tel" id="phone-number" placeholder="0901234567" />
+        <button
+          id="btn-register"
+          class="btn primary"
+          onclick="handleRegister()"
+        >
+          Gửi yêu cầu đăng ký
+        </button>
+        <p class="note icon-shield">
+          Thông tin chỉ dùng để xác thực sử dụng tủ
+        </p>
+      </section>
+
+      <div id="message-box">
+        <div class="alert alert-info">
+          Tủ đang sẵn sàng. Vui lòng đăng ký để bắt đầu gửi đồ.
+        </div>
+      </div>
+
+      <section class="card" id="return-section">
+        <h3><span class="step green">02</span> Xác nhận trả tủ</h3>
+        <p class="sub">
+          Sau khi mở tủ lấy hết đồ, vui lòng bấm xác nhận bên dưới trước khi
+          đóng cửa
+        </p>
+        <button
+          id="btn-confirm-empty"
+          class="btn success"
+          onclick="handleConfirmEmpty()"
+        >
+          Đã lấy hết đồ
+        </button>
+      </section>
+
+      <footer class="note">Liên hệ nhóm 12 nếu tủ gặp vấn đề</footer>
+    </main>
+    <script src="/js/user.js"></script>
+  </body>
+</html>

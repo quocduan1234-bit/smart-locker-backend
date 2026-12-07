@@ -1,0 +1,199 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 14px;
+}
+.container {
+  max-width: 440px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+}
+.border-b {
+  border-bottom: 1px solid #f1f5f9;
+}
+.logo {
+  width: 42px;
+  height: 42px;
+  background: #0f172a;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+}
+.badge-ready {
+  background: #ecfdf5;
+  color: #059669;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 99px;
+}
+
+h1 {
+  font-size: 20px;
+  margin: 10px 0 4px;
+}
+h3 {
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sub {
+  font-size: 14px;
+  color: #64748b;
+  margin: 6px 0 14px;
+}
+.live {
+  color: #3b82f6;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.status,
+.badge-door {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 8px;
+  text-transform: uppercase;
+}
+.status-available {
+  background: #dcfce7;
+  color: #15803d;
+}
+.status-busy {
+  background: #fee2e2;
+  color: #dc2626;
+}
+.badge-door {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.step {
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.blue {
+  background: #eff6ff;
+  color: #2563eb;
+}
+.green {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 12px 0 6px;
+}
+input {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 15px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  outline: none;
+}
+input:focus {
+  background: #fff;
+  border-color: #2563eb;
+}
+
+.btn {
+  width: 100%;
+  padding: 14px;
+  margin-top: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.primary {
+  background: #1d5bf2;
+}
+.success {
+  background: #059669;
+}
+.btn:disabled {
+  background: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.alert {
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.alert-info {
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  color: #1e40af;
+}
+.note {
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 10px;
+}
+
+/* ===== TỰ ĐỘNG GẮN ICON BẰNG CSS ===== */
+.logo::before {
+  content: "";
+}
+.badge-ready::before,
+.live::before {
+  content: "● ";
+}
+.icon-lock::before {
+  content: "🔒 ";
+}
+.icon-door::before {
+  content: "🚪 ";
+}
+.icon-shield::before {
+  content: "🛡️ ";
+}
+.primary::after {
+  content: " →";
+}
+.success::before {
+  content: "✓ ";
+}
+.alert-info::before {
+  content: "ℹ️ ";
+}

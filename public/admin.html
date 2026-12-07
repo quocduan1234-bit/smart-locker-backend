@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Locker - Quản trị viên</title>
+    <link rel="stylesheet" href="/css/admin_style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <!-- 1. Thanh tiêu đề -->
+      <header class="hero">
+        <div class="hero-top">
+          <div class="brand">
+            <span class="brand-icon"></span>
+            <div>
+              <strong>SMART LOCKER</strong>
+              <small>ADMIN CONSOLE</small>
+            </div>
+          </div>
+          <span class="badge-online">Trực tuyến</span>
+        </div>
+        <h1>Bảng Điều Khiển Quản Trị - Smart Locker</h1>
+        <p>Giám sát thiết bị ESP32-S3-CAM &amp; điều khiển từ xa</p>
+        <div class="hero-foot">Locker 01</div>
+      </header>
+
+      <!-- 2. Tổng quan thiết bị -->
+      <div class="sec-bar">
+        <span>TỔNG QUAN THIẾT BỊ</span>
+        <span>Giám sát từ xa</span>
+      </div>
+      <section class="stats-grid">
+        <div class="card stat-card">
+          <div class="stat-top">
+            <span>Trạng thái tủ</span><span class="ic ic-blue"></span>
+          </div>
+          <div id="admin-locker-state" class="stat-val blue">...</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-top">
+            <span>Cửa tủ</span><span class="ic ic-gray"></span>
+          </div>
+          <div id="admin-door-status" class="stat-val">...</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-top">
+            <span>Kết nối thiết bị</span><span class="ic ic-green"></span>
+          </div>
+          <div id="admin-device-status" class="stat-val green">...</div>
+        </div>
+      </section>
+
+      <!-- 3. Mở khóa khẩn cấp -->
+      <section class="card card-danger">
+        <div class="danger-head">
+          <span class="ic ic-red"></span>
+          <div>
+            <h3>Mở khóa khẩn cấp</h3>
+            <p>
+              Chỉ thực hiện sau khi đã xác minh danh tính người dùng tại tủ. Mọi
+              thao tác đều được ghi nhật ký.
+            </p>
+          </div>
+        </div>
+        <div class="unlock-form">
+          <div class="field">
+            <label for="admin-key">Mật khẩu Admin</label>
+            <input
+              type="password"
+              id="admin-key"
+              placeholder="Nhập mật khẩu Admin"
+            />
+          </div>
+          <div class="field">
+            <label for="unlock-reason">Lý do mở khóa</label>
+            <input
+              type="text"
+              id="unlock-reason"
+              placeholder="Lý do mở (ví dụ: hỗ trợ khách)"
+            />
+          </div>
+          <button class="btn btn-danger" onclick="handleAdminUnlock()">
+            Phát lệnh mở khẩn cấp
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. Nhật ký sự kiện -->
+      <section class="card">
+        <div class="log-head">
+          <div class="log-title">
+            <span class="ic ic-gray ic-log"></span>Nhật ký sự kiện (Event Logs)
+          </div>
+          <button class="btn btn-success" onclick="fetchLogs()">
+            Làm mới nhật ký
+          </button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Tác nhân</th>
+              <th>Hành động</th>
+              <th>Kết quả</th>
+              <th>Mã phiên</th>
+            </tr>
+          </thead>
+          <tbody id="logs-body">
+            <tr>
+              <td colspan="5">Đang tải...</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+    <script src="/js/admin.js"></script>
+  </body>
+</html>

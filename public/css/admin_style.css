@@ -1,0 +1,325 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 24px 16px 40px;
+}
+.container {
+  max-width: 1040px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ===== 1. THANH TIÊU ĐỀ NỀN TỐI ===== */
+.hero {
+  background:
+    radial-gradient(
+      circle at 88% 30%,
+      rgba(59, 130, 246, 0.12),
+      transparent 40%
+    ),
+    #0b1324;
+  color: #fff;
+  border-radius: 16px;
+  padding: 24px 28px;
+  box-shadow: 0 6px 20px rgba(11, 19, 36, 0.15);
+}
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-icon {
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+}
+.brand strong {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+.brand small {
+  font-size: 11px;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+}
+.badge-online {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #34d399;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: 99px;
+}
+
+.hero h1 {
+  font-size: 24px;
+  margin-bottom: 6px;
+}
+.hero p {
+  font-size: 14px;
+  color: #94a3b8;
+}
+.hero-foot {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+/* ===== 2. LƯỚI 3 THẺ TỔNG QUAN ===== */
+.sec-bar {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.05em;
+  margin-bottom: -10px;
+}
+.sec-bar span:last-child {
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #94a3b8;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+.stat-card {
+  padding: 20px 22px;
+}
+.stat-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #64748b;
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+.stat-val {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.blue {
+  color: #2563eb;
+}
+.green {
+  color: #059669;
+}
+
+.ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.ic-blue {
+  background: #eff6ff;
+}
+.ic-gray {
+  background: #f1f5f9;
+}
+.ic-green {
+  background: #ecfdf5;
+}
+.ic-red {
+  background: #fff;
+  border: 1px solid #fecaca;
+}
+
+/* ===== 3. KHỐI MỞ KHÓA KHẨN CẤP ===== */
+.card-danger {
+  border-color: #fecaca;
+}
+.danger-head {
+  background: #fef2f2;
+  border-bottom: 1px solid #fee2e2;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.danger-head h3 {
+  color: #dc2626;
+  font-size: 17px;
+  margin-bottom: 2px;
+}
+.danger-head p {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.unlock-form {
+  padding: 20px 22px;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr auto;
+  gap: 16px;
+  align-items: end;
+}
+.field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 7px;
+}
+.field input {
+  width: 100%;
+  padding: 11px 14px;
+  font-size: 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  outline: none;
+}
+.field input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* ===== NÚT BẤM ===== */
+.btn {
+  padding: 11px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-danger {
+  background: #dc2626;
+}
+.btn-danger:hover {
+  background: #b91c1c;
+}
+.btn-success {
+  background: #059669;
+}
+.btn-success:hover {
+  background: #047857;
+}
+
+/* ===== 4. BẢNG NHẬT KÝ SỰ KIỆN ===== */
+.log-head {
+  padding: 16px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #e2e8f0;
+}
+.log-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th {
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  padding: 12px 22px;
+  border-bottom: 1px solid #e2e8f0;
+}
+td {
+  padding: 13px 22px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+}
+tbody tr:last-child td {
+  border-bottom: none;
+}
+tbody tr:hover {
+  background: #f8fafc;
+}
+td[colspan] {
+  text-align: center;
+  color: #94a3b8;
+  padding: 48px 16px;
+}
+
+/* ===== TỰ ĐỘNG GẮN ICON BẰNG CSS ===== */
+.brand-icon::before {
+  content: "🔒";
+}
+.badge-online::before {
+  content: "● ";
+}
+.hero-foot::before {
+  content: "🗄️ ";
+}
+.ic-blue::before {
+  content: "📦";
+}
+.ic-gray::before {
+  content: "🚪";
+}
+.ic-green::before {
+  content: "📶";
+}
+.ic-red::before {
+  content: "🛡️";
+}
+.ic-log::before {
+  content: "📋";
+}
+.btn-danger::before {
+  content: "🔓 ";
+}
+.btn-success::before {
+  content: "🔄 ";
+}
+
+/* ===== TỰ CO GIÃN KHI THU NHỎ MÀN HÌNH ===== */
+@media (max-width: 768px) {
+  .stats-grid,
+  .unlock-form {
+    grid-template-columns: 1fr;
+  }
+}
