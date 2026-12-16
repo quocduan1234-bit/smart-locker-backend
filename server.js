@@ -1,6 +1,7 @@
 const express = require("express");
 const path = require("path");
 const cors = require("cors");
+const crypto = require("crypto");
 const { v4: uuidv4 } = require("uuid");
 require("dotenv").config();
 
@@ -12,9 +13,63 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// =========================================================================
+// ============================================================================
+// CẤU HÌNH XÁC THỰC QUẢN TRỊ VIÊN (ADMIN AUTHENTICATION)
+// ============================================================================
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+
+const activeAdminSessions = new Map(); // token -> expiresAt
+const SESSION_DURATION_MS = 12 * 60 * 60 * 1000; // Phiên có hiệu lực 12 giờ
+
+function parseCookies(req) {
+  const cookies = {};
+  const header = req.headers.cookie;
+  if (!header) return cookies;
+  header.split(";").forEach((part) => {
+    const idx = part.indexOf("=");
+    if (idx > -1) {
+      const key = part.slice(0, idx).trim();
+      const val = decodeURIComponent(part.slice(idx + 1).trim());
+      cookies[key] = val;
+    }
+  });
+  return cookies;
+}
+
+function isAdminAuthenticated(req) {
+  const cookies = parseCookies(req);
+  const token = cookies.admin_session;
+  if (!token) return false;
+
+  const expiresAt = activeAdminSessions.get(token);
+  if (!expiresAt || Date.now() > expiresAt) {
+    activeAdminSessions.delete(token);
+    return false;
+  }
+  return true;
+}
+
+function requireAdminPage(req, res, next) {
+  if (isAdminAuthenticated(req)) return next();
+  return res.redirect("/login");
+}
+
+function requireAdminApi(req, res, next) {
+  if (isAdminAuthenticated(req)) return next();
+  return res
+    .status(401)
+    .json({ error: "Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại." });
+}
+
+// ============================================================================
 // CẤU HÌNH PHỤC VỤ TỆP TĨNH & ĐỊNH TUYẾN GIAO DIỆN (FRONTEND)
-// =========================================================================
+// ============================================================================
+// Chặn truy cập trực tiếp /admin.html nếu chưa đăng nhập
+app.get("/admin.html", requireAdminPage, (req, res) => {
+  res.redirect("/admin");
+});
+
 app.use(express.static(path.join(__dirname, "public")));
 
 // Đường dẫn gốc: http://localhost:3000/ -> Mở Web User
@@ -22,8 +77,16 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-// Đường dẫn quản trị: http://localhost:3000/admin -> Mở Web Admin
-app.get("/admin", (req, res) => {
+// Đường dẫn đăng nhập: http://localhost:3000/login
+app.get("/login", (req, res) => {
+  if (isAdminAuthenticated(req)) {
+    return res.redirect("/admin");
+  }
+  res.sendFile(path.join(__dirname, "public", "login.html"));
+});
+
+// Đường dẫn quản trị: http://localhost:3000/admin (bắt buộc đăng nhập)
+app.get("/admin", requireAdminPage, (req, res) => {
   res.sendFile(path.join(__dirname, "public", "admin.html"));
 });
 
@@ -37,15 +100,137 @@ function logEvent(sessionId, actor, action, result) {
   );
 }
 
-// =========================================================================
-// CÁC API ENDPOINTS
-// =========================================================================
+// ============================================================================
+// API ĐĂNG NHẬP / ĐĂNG XUẤT ADMIN
+// ============================================================================
+app.post("/api/admin/login", (req, res) => {
+  const { username, password } = req.body;
 
-// 1. API: Lấy trạng thái tủ hiện tại
+  if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
+    logEvent("ADMIN_SESSION", "ADMIN", "ADMIN_LOGIN", "FAILED");
+    return res
+      .status(401)
+      .json({ error: "Sai tên đăng nhập hoặc mật khẩu quản trị viên." });
+  }
+
+  const token = crypto.randomBytes(32).toString("hex");
+  activeAdminSessions.set(token, Date.now() + SESSION_DURATION_MS);
+
+  res.setHeader(
+    "Set-Cookie",
+    `admin_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(SESSION_DURATION_MS / 1000)}`,
+  );
+
+  logEvent("ADMIN_SESSION", "ADMIN", "ADMIN_LOGIN", "SUCCESS");
+  res.json({ message: "Đăng nhập thành công." });
+});
+
+app.post("/api/admin/logout", (req, res) => {
+  const cookies = parseCookies(req);
+  if (cookies.admin_session) {
+    activeAdminSessions.delete(cookies.admin_session);
+  }
+  res.setHeader(
+    "Set-Cookie",
+    "admin_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
+  );
+  res.json({ message: "Đã đăng xuất." });
+});
+
+// ============================================================================
+// CÁC API ENDPOINTS
+// ============================================================================
+
+// 1. API: Lấy trạng thái tủ hiện tại (lọc quyền + chủ phiên + cảnh báo mở cửa lâu + đếm ngược đăng ký)
 app.get("/api/locker/status", (req, res) => {
   db.get(`SELECT * FROM lockers WHERE locker_id = 'locker_01'`, (err, row) => {
     if (err) return res.status(500).json({ error: err.message });
-    res.json(row);
+    if (!row) return res.status(404).json({ error: "Không tìm thấy tủ." });
+
+    const clientSessionId = req.query.session_id || "";
+    const isSessionOwner = Boolean(
+      clientSessionId &&
+      row.current_session_id &&
+      clientSessionId === row.current_session_id,
+    );
+
+    // Tính thời gian cửa đang mở và cờ cảnh báo quá 30 giây
+    const doorState = (row.door_status || "").toUpperCase();
+    const isDoorOpen = doorState === "OPEN" || doorState === "OPENED";
+    let openDurationSec = 0;
+
+    if (isDoorOpen && row.last_open_time) {
+      const openedAtMs = new Date(
+        row.last_open_time.replace(" ", "T"),
+      ).getTime();
+      if (!Number.isNaN(openedAtMs)) {
+        openDurationSec = Math.max(
+          0,
+          Math.floor((Date.now() - openedAtMs) / 1000),
+        );
+      }
+    }
+    const doorOpenOverdue = isDoorOpen && openDurationSec >= 30;
+
+    // Hàm gửi phản hồi chung sau khi đã có registerRemainingSec
+    const sendResponse = (registerRemainingSec) => {
+      // Dữ liệu công khai cho Web User (không lộ họ tên, SĐT hay current_session_id)
+      const publicStatus = {
+        locker_id: row.locker_id,
+        current_state: row.current_state,
+        door_status: row.door_status,
+        device_status: row.device_status,
+        is_session_owner: isSessionOwner,
+        open_duration_sec: openDurationSec,
+        door_open_overdue: doorOpenOverdue,
+        register_remaining_sec: registerRemainingSec,
+      };
+
+      if (!isAdminAuthenticated(req)) {
+        return res.json(publicStatus);
+      }
+
+      // Nếu đã đăng nhập Admin -> trả kèm thông tin người dùng gần nhất
+      db.get(
+        `SELECT session_id, user_name, phone_number, status, start_time, end_time
+         FROM sessions
+         ORDER BY rowid DESC
+         LIMIT 1`,
+        (sErr, latestSession) => {
+          res.json({
+            ...row,
+            is_session_owner: isSessionOwner,
+            open_duration_sec: openDurationSec,
+            door_open_overdue: doorOpenOverdue,
+            register_remaining_sec: registerRemainingSec,
+            latest_session: sErr ? null : latestSession || null,
+          });
+        },
+      );
+    };
+
+    // Nếu tủ đang REGISTERING -> tính số giây đếm ngược còn lại (tối đa 30s)
+    if (row.current_state === "REGISTERING" && row.current_session_id) {
+      db.get(
+        `SELECT start_time FROM sessions WHERE session_id = ?`,
+        [row.current_session_id],
+        (sErr, sessionRow) => {
+          let remainingSec = 30;
+          if (!sErr && sessionRow && sessionRow.start_time) {
+            const startedAtMs = new Date(
+              sessionRow.start_time.replace(" ", "T"),
+            ).getTime();
+            if (!Number.isNaN(startedAtMs)) {
+              const elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
+              remainingSec = Math.max(0, 30 - elapsedSec);
+            }
+          }
+          sendResponse(remainingSec);
+        },
+      );
+    } else {
+      sendResponse(0);
+    }
   });
 });
 
@@ -72,7 +257,7 @@ app.post("/api/register", (req, res) => {
       const commandId = uuidv4();
 
       db.run(
-        `INSERT INTO sessions (session_id, user_name, phone_number, status) VALUES (?, ?, ?, 'PENDING')`,
+        `INSERT INTO sessions (session_id, user_name, phone_number, status, start_time) VALUES (?, ?, ?, 'PENDING', datetime('now', 'localtime'))`,
         [sessionId, user_name, phone_number],
         async (insertErr) => {
           if (insertErr)
@@ -119,40 +304,94 @@ app.post("/api/register", (req, res) => {
   );
 });
 
-// 3. API: Người dùng bấm xác nhận "Đã lấy hết đồ" khi trả tủ
-app.post("/api/return/confirm-empty", async (req, res) => {
+// 3. API: Người dùng bấm xác nhận "Đã lấy hết đồ" khi trả tủ (Luồng A)
+app.post("/api/return/confirm-empty", (req, res) => {
   const { session_id } = req.body;
-  const activeSession = session_id || "USER_SESSION";
 
-  try {
-    await sendToFeed("command", {
-      command_id: uuidv4(),
-      session_id: activeSession,
-      action: "CONFIRM_EMPTY",
-      timestamp: Date.now(),
+  if (!session_id) {
+    return res.status(400).json({
+      error: "Không tìm thấy phiên thuê tủ trên trình duyệt này.",
     });
-    await sendToFeed("locker-status", "RETURNING");
-
-    db.run(
-      `UPDATE lockers SET current_state = 'RETURNING' WHERE locker_id = 'locker_01'`,
-    );
-    logEvent(activeSession, "USER", "CONFIRM_EMPTY", "SUCCESS");
-
-    res.json({
-      message:
-        "Đã ghi nhận xác nhận lấy hết đồ. Vui lòng đóng cửa để hoàn tất trả tủ.",
-    });
-  } catch (error) {
-    res.status(502).json({ error: "Lỗi gửi tín hiệu xác nhận." });
   }
+
+  db.get(
+    `SELECT * FROM lockers WHERE locker_id = 'locker_01'`,
+    async (err, locker) => {
+      if (err) return res.status(500).json({ error: err.message });
+      if (!locker) return res.status(404).json({ error: "Không tìm thấy tủ." });
+
+      // Kiểm tra trạng thái tủ
+      if (locker.current_state === "RETURNING") {
+        return res.status(400).json({
+          error:
+            "Yêu cầu trả tủ đã được ghi nhận. Vui lòng đóng cửa để hoàn tất.",
+        });
+      }
+
+      if (locker.current_state !== "OCCUPIED") {
+        return res.status(400).json({
+          error: "Tủ hiện không ở trạng thái đang sử dụng.",
+        });
+      }
+
+      // 1. Xác thực đúng phiên chủ tủ
+      if (
+        !locker.current_session_id ||
+        locker.current_session_id !== session_id
+      ) {
+        logEvent(
+          session_id,
+          "USER",
+          "CONFIRM_EMPTY_REJECTED",
+          "INVALID_SESSION",
+        );
+        return res.status(403).json({
+          error:
+            "Phiên không hợp lệ. Chỉ thiết bị đã đăng ký mới có thể xác nhận trả tủ.",
+        });
+      }
+
+      // 2. Luồng A: Bắt buộc cửa phải đang MỞ (đã quét mặt mở cửa lấy đồ trước)
+      const doorState = (locker.door_status || "").toUpperCase();
+      const isDoorOpen = doorState === "OPEN" || doorState === "OPENED";
+
+      if (!isDoorOpen) {
+        return res.status(400).json({
+          error:
+            "Cửa tủ đang đóng. Vui lòng nhấn nút trên tủ và quét khuôn mặt mở cửa lấy hết đồ trước khi xác nhận trả tủ.",
+        });
+      }
+
+      // 3. Đủ điều kiện -> Gửi lệnh CONFIRM_EMPTY và chuyển sang RETURNING chờ đóng cửa
+      try {
+        await sendToFeed("command", {
+          command_id: uuidv4(),
+          session_id: session_id,
+          action: "CONFIRM_EMPTY",
+          timestamp: Date.now(),
+        });
+        await sendToFeed("locker-status", "RETURNING");
+
+        db.run(
+          `UPDATE lockers SET current_state = 'RETURNING' WHERE locker_id = 'locker_01'`,
+        );
+        logEvent(session_id, "USER", "CONFIRM_EMPTY", "SUCCESS");
+
+        res.json({
+          message:
+            "Đã xác nhận lấy hết đồ. Vui lòng đóng cánh cửa tủ lại để hoàn tất trả tủ.",
+        });
+      } catch (error) {
+        logEvent(session_id, "USER", "CONFIRM_EMPTY", "FAILED");
+        res.status(502).json({ error: "Lỗi gửi tín hiệu xác nhận lên Cloud." });
+      }
+    },
+  );
 });
 
-// 4. API: Admin gửi lệnh mở khóa khẩn cấp
-app.post("/api/admin/unlock", async (req, res) => {
-  const { admin_key, reason } = req.body;
-  if (admin_key !== process.env.ADMIN_SECRET_KEY) {
-    return res.status(401).json({ error: "Sai mật khẩu quản trị viên." });
-  }
+// 4. API: Admin gửi lệnh mở khóa khẩn cấp (đã bảo vệ bằng requireAdminApi)
+app.post("/api/admin/unlock", requireAdminApi, async (req, res) => {
+  const { reason } = req.body;
 
   const commandPayload = {
     command_id: uuidv4(),
@@ -172,8 +411,49 @@ app.post("/api/admin/unlock", async (req, res) => {
   }
 });
 
-// 5. API: Lấy lịch sử sự kiện cho Web Admin
-app.get("/api/admin/logs", (req, res) => {
+// 5. API: Admin thu hồi tủ (đã bảo vệ bằng requireAdminApi)
+app.post("/api/admin/revoke", requireAdminApi, (req, res) => {
+  db.get(
+    `SELECT current_session_id FROM lockers WHERE locker_id = 'locker_01'`,
+    async (err, row) => {
+      if (err) return res.status(500).json({ error: err.message });
+
+      const activeSession = (row && row.current_session_id) || "ADMIN_SESSION";
+
+      try {
+        await sendToFeed("command", {
+          command_id: uuidv4(),
+          session_id: activeSession,
+          action: "RESET_USER",
+          timestamp: Date.now(),
+        });
+        await sendToFeed("locker-status", "AVAILABLE");
+
+        db.run(
+          `UPDATE lockers SET current_state = 'AVAILABLE', current_session_id = NULL WHERE locker_id = 'locker_01'`,
+        );
+        if (row && row.current_session_id) {
+          db.run(
+            `UPDATE sessions SET status = 'REVOKED', end_time = datetime('now', 'localtime') WHERE session_id = ?`,
+            [row.current_session_id],
+          );
+        }
+
+        logEvent(activeSession, "ADMIN", "ADMIN_REVOKE", "SUCCESS");
+        res.json({
+          message:
+            "Đã thu hồi tủ thành công. Tủ đã trở về trạng thái AVAILABLE.",
+        });
+      } catch (feedErr) {
+        logEvent(activeSession, "ADMIN", "ADMIN_REVOKE", "FAILED");
+        res.status(502).json({ error: "Lỗi gửi lệnh thu hồi tủ lên Cloud." });
+      }
+    },
+  );
+});
+
+// 6. API: Lấy lịch sử sự kiện cho Web Admin (đã bảo vệ bằng requireAdminApi)
+app.get("/api/admin/logs", requireAdminApi, (req, res) => {
   db.all(
     `SELECT * FROM event_logs ORDER BY timestamp DESC LIMIT 50`,
     (err, rows) => {
@@ -183,14 +463,14 @@ app.get("/api/admin/logs", (req, res) => {
   );
 });
 
-// =========================================================================
+// ============================================================================
 // KHỞI CHẠY SERVER
-// =========================================================================
+// ============================================================================
 app.listen(PORT, () => {
   console.log(`Server đang chạy tại: http://localhost:${PORT}`);
-  console.log(`- Web User:  http://localhost:${PORT}`);
-  console.log(`- Web Admin: http://localhost:${PORT}/admin`);
+  console.log(`- Web User:   http://localhost:${PORT}`);
+  console.log(`- Web Login:  http://localhost:${PORT}/login`);
+  console.log(`- Web Admin:  http://localhost:${PORT}/admin`);
 
-  // Kích hoạt worker đồng bộ nền (7 giây/lần để an toàn với gói Adafruit IO Free)
   startSyncWorker(7000);
 });

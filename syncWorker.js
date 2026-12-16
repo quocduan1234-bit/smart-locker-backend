@@ -1,8 +1,13 @@
+const { v4: uuidv4 } = require("uuid");
 const db = require("./database");
 const { getLatestFeedData, sendToFeed } = require("./adafruitService");
 
+const DOOR_OPEN_WARNING_SEC = 30; // Cảnh báo nếu cửa mở quá 30 giây
+const REGISTER_TIMEOUT_SEC = 32; // Tự động hủy phiên REGISTERING nếu quá 32s (nhường 2s cho ESP32)
+
 let previousState = {
   face_status: null,
+  door_overdue_logged: false,
 };
 
 function logEvent(sessionId, actor, action, result) {
@@ -74,6 +79,9 @@ async function runSyncCycle() {
           validDoors.includes(newDoor) &&
           newDoor !== currentLocker.door_status
         ) {
+          // Cửa vừa đổi trạng thái -> đặt lại cờ cảnh báo mở lâu
+          previousState.door_overdue_logged = false;
+
           console.log(
             `[Sync Worker] Phát hiện cửa đổi trạng thái: ${currentLocker.door_status} -> ${newDoor}`,
           );
@@ -90,27 +98,67 @@ async function runSyncCycle() {
               "SUCCESS",
             );
 
-            // Nếu đang trả tủ (RETURNING) và cửa vừa đóng lại -> Hoàn tất trả tủ về AVAILABLE
+            // LUỒNG A: Nếu đang trả tủ (RETURNING) và cửa vừa đóng lại -> Xóa Face & Hoàn tất trả tủ về AVAILABLE
             if (
               newDoor === "CLOSED" &&
               currentLocker.current_state === "RETURNING"
             ) {
+              console.log(
+                `[Sync Worker] Cửa đã đóng khi RETURNING -> Gửi lệnh RESET_USER & trả tủ về AVAILABLE`,
+              );
               db.run(
                 `UPDATE lockers SET current_state = 'AVAILABLE', current_session_id = NULL WHERE locker_id = 'locker_01'`,
               );
-              db.run(
-                `UPDATE sessions SET status = 'COMPLETED', end_time = datetime('now', 'localtime') WHERE session_id = ?`,
-                [currentSessionId],
-              );
+              if (currentLocker.current_session_id) {
+                db.run(
+                  `UPDATE sessions SET status = 'COMPLETED', end_time = datetime('now', 'localtime') WHERE session_id = ?`,
+                  [currentLocker.current_session_id],
+                );
+              }
               logEvent(
                 currentSessionId,
                 "SYSTEM",
                 "SESSION_COMPLETED",
                 "SUCCESS",
               );
+
+              // Gửi lệnh xóa dữ liệu khuôn mặt xuống ESP32 và đưa trạng thái trên Cloud về AVAILABLE
+              sendToFeed("command", {
+                command_id: uuidv4(),
+                session_id: currentSessionId,
+                action: "RESET_USER",
+                timestamp: Date.now(),
+              }).catch(() => {});
               sendToFeed("locker-status", "AVAILABLE").catch(() => {});
             }
           });
+        } else if (
+          (currentLocker.door_status === "OPEN" ||
+            currentLocker.door_status === "OPENED") &&
+          currentLocker.last_open_time
+        ) {
+          // Kiểm tra cửa đã mở quá 30 giây chưa (chỉ ghi log 1 lần cho mỗi lần mở)
+          const openedAtMs = new Date(
+            currentLocker.last_open_time.replace(" ", "T"),
+          ).getTime();
+          const elapsedSec = Math.floor((Date.now() - openedAtMs) / 1000);
+
+          if (
+            !Number.isNaN(openedAtMs) &&
+            elapsedSec >= DOOR_OPEN_WARNING_SEC &&
+            !previousState.door_overdue_logged
+          ) {
+            previousState.door_overdue_logged = true;
+            console.log(
+              `[Sync Worker] CẢNH BÁO: Cửa tủ đã mở quá ${elapsedSec} giây chưa đóng!`,
+            );
+            logEvent(
+              currentSessionId,
+              "SYSTEM",
+              "DOOR_OPEN_TIMEOUT",
+              "WARNING",
+            );
+          }
         }
 
         // 3. Đồng bộ nhận diện khuôn mặt (face-status)
@@ -140,6 +188,18 @@ async function runSyncCycle() {
           } else if (newFace === "FAILED" || newFace === "TIMEOUT") {
             console.log(`[Sync Worker] Nhận diện khuôn mặt: ${newFace}`);
             logEvent(currentSessionId, "CAMERA", "FACE_VERIFY", newFace);
+            if (currentLocker.current_state === "REGISTERING") {
+              db.run(
+                `UPDATE lockers SET current_state = 'AVAILABLE', current_session_id = NULL WHERE locker_id = 'locker_01'`,
+              );
+              if (currentLocker.current_session_id) {
+                db.run(
+                  `UPDATE sessions SET status = ?, end_time = datetime('now', 'localtime') WHERE session_id = ?`,
+                  [newFace, currentLocker.current_session_id],
+                );
+              }
+              sendToFeed("locker-status", "AVAILABLE").catch(() => {});
+            }
             sendToFeed("face-status", "IDLE").catch(() => {});
           }
         }
@@ -163,6 +223,63 @@ async function runSyncCycle() {
             "ESP32_DEVICE",
             `DEVICE_${newDevice.toUpperCase()}`,
             "SUCCESS",
+          );
+        }
+
+        // 5. Tự động hủy phiên đăng ký quá hạn (REGISTERING > 32 giây)
+        if (
+          currentLocker.current_state === "REGISTERING" &&
+          currentLocker.current_session_id
+        ) {
+          const pendingSessionId = currentLocker.current_session_id;
+          db.get(
+            `SELECT start_time FROM sessions WHERE session_id = ?`,
+            [pendingSessionId],
+            (sErr, sessionRow) => {
+              if (sErr || !sessionRow || !sessionRow.start_time) return;
+
+              const startedAtMs = new Date(
+                sessionRow.start_time.replace(" ", "T"),
+              ).getTime();
+              const elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
+
+              if (
+                !Number.isNaN(startedAtMs) &&
+                elapsedSec >= REGISTER_TIMEOUT_SEC
+              ) {
+                console.log(
+                  `[Sync Worker] Hết giờ đăng ký (${elapsedSec}s) -> Tự động hủy phiên & trả tủ về AVAILABLE`,
+                );
+                db.run(
+                  `UPDATE lockers
+                   SET current_state = 'AVAILABLE', current_session_id = NULL
+                   WHERE locker_id = 'locker_01' AND current_state = 'REGISTERING' AND current_session_id = ?`,
+                  [pendingSessionId],
+                );
+                db.run(
+                  `UPDATE sessions
+                   SET status = 'TIMEOUT', end_time = datetime('now', 'localtime')
+                   WHERE session_id = ?`,
+                  [pendingSessionId],
+                );
+                logEvent(
+                  pendingSessionId,
+                  "SYSTEM",
+                  "REGISTER_TIMEOUT",
+                  "TIMEOUT",
+                );
+
+                // Gửi lệnh hủy quét xuống ESP32 và đưa trạng thái Cloud về AVAILABLE
+                sendToFeed("command", {
+                  command_id: uuidv4(),
+                  session_id: pendingSessionId,
+                  action: "RESET_USER",
+                  timestamp: Date.now(),
+                }).catch(() => {});
+                sendToFeed("locker-status", "AVAILABLE").catch(() => {});
+                sendToFeed("face-status", "IDLE").catch(() => {});
+              }
+            },
           );
         }
       },

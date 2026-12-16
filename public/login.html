@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Đăng nhập Quản trị viên - Smart Locker</title>
+    <link rel="stylesheet" href="/css/login_style.css" />
+  </head>
+  <body>
+    <main class="login-wrapper">
+      <div class="login-card">
+        <!-- Phần đầu nền tối -->
+        <header class="login-header">
+          <div class="brand">
+            <div class="brand-icon" aria-hidden="true">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                <circle cx="12" cy="16" r="1"></circle>
+              </svg>
+            </div>
+            <div>
+              <strong>SMART LOCKER</strong>
+              <small>ADMIN CONSOLE</small>
+            </div>
+          </div>
+
+          <h1>Đăng nhập Quản trị viên</h1>
+          <p>Xác thực quyền truy cập hệ thống giám sát Locker 01</p>
+        </header>
+
+        <!-- Phần biểu mẫu đăng nhập -->
+        <form id="login-form" class="login-body" autocomplete="off">
+          <div class="field">
+            <label for="admin-username">Tên đăng nhập</label>
+            <input
+              type="text"
+              id="admin-username"
+              name="username"
+              placeholder="Nhập tài khoản quản trị"
+              required
+              autofocus
+            />
+          </div>
+
+          <div class="field">
+            <label for="admin-password">Mật khẩu</label>
+            <input
+              type="password"
+              id="admin-password"
+              name="password"
+              placeholder="Nhập mật khẩu"
+              required
+            />
+          </div>
+
+          <div id="login-error" class="error-box" role="alert"></div>
+
+          <button type="submit" id="btn-login" class="btn-login">
+            <span>Đăng nhập hệ thống</span>
+            <span class="arrow">→</span>
+          </button>
+        </form>
+
+        <!-- Phần chân thẻ -->
+        <footer class="login-footer">
+          <span>Smart Locker IoT • Locker 01</span>
+        </footer>
+      </div>
+    </main>
+
+    <script src="/js/login.js"></script>
+  </body>
+</html>

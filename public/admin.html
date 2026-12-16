@@ -7,12 +7,12 @@
     <link rel="stylesheet" href="/css/admin_style.css" />
   </head>
   <body>
-    <main class="container">
-      <!-- 1. Thanh tiêu đề -->
+    <div class="container">
+      <!-- 1. Thanh tiêu đề nền tối -->
       <header class="hero">
         <div class="hero-top">
           <div class="brand">
-            <span class="brand-icon"></span>
+            <div class="brand-icon"></div>
             <div>
               <strong>SMART LOCKER</strong>
               <small>ADMIN CONSOLE</small>
@@ -25,74 +25,139 @@
         <div class="hero-foot">Locker 01</div>
       </header>
 
-      <!-- 2. Tổng quan thiết bị -->
-      <div class="sec-bar">
-        <span>TỔNG QUAN THIẾT BỊ</span>
-        <span>Giám sát từ xa</span>
-      </div>
-      <section class="stats-grid">
-        <div class="card stat-card">
-          <div class="stat-top">
-            <span>Trạng thái tủ</span><span class="ic ic-blue"></span>
+      <!-- 2. Bố cục 2 cột theo sơ đồ khối -->
+      <section class="dashboard-grid">
+        <!-- Cột trái: Thông tin người dùng gần nhất -->
+        <div class="card tenant-card">
+          <div class="card-head">
+            <div class="card-head-left">
+              <div class="ic ic-user"></div>
+              <div>
+                <h3>Thông tin người dùng gần nhất</h3>
+                <p>Phiên đăng ký thuê tủ mới nhất trên hệ thống</p>
+              </div>
+            </div>
+            <span id="tenant-status-badge" class="tenant-badge empty">
+              Chưa có dữ liệu
+            </span>
           </div>
-          <div id="admin-locker-state" class="stat-val blue">...</div>
+          <div class="tenant-body">
+            <table class="tenant-table">
+              <tbody>
+                <tr>
+                  <th>Họ và tên</th>
+                  <td id="tenant-name">--</td>
+                </tr>
+                <tr>
+                  <th>Số điện thoại</th>
+                  <td id="tenant-phone">--</td>
+                </tr>
+                <tr>
+                  <th>Thời gian đăng ký</th>
+                  <td id="tenant-time">--</td>
+                </tr>
+                <tr>
+                  <th>Trạng thái phiên</th>
+                  <td id="tenant-session-status">--</td>
+                </tr>
+                <tr>
+                  <th>Mã phiên</th>
+                  <td id="tenant-session-id">--</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div class="card stat-card">
-          <div class="stat-top">
-            <span>Cửa tủ</span><span class="ic ic-gray"></span>
+
+        <!-- Cột phải: Khối trạng thái gộp (trên) + 2 nút điều khiển (dưới) -->
+        <div class="right-col">
+          <!-- Khối trên: Gom trạng thái tủ, cửa, kết nối thiết bị -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-head-left">
+                <div class="ic ic-status"></div>
+                <div>
+                  <h3>Trạng thái tủ, cửa &amp; kết nối thiết bị</h3>
+                  <p>Đồng bộ trực tiếp từ Adafruit IO</p>
+                </div>
+              </div>
+            </div>
+            <div class="status-list">
+              <div class="status-item">
+                <div class="status-item-top">
+                  <span>Trạng thái tủ</span>
+                  <div class="ic ic-blue"></div>
+                </div>
+                <div id="admin-locker-state" class="status-item-val blue">
+                  --
+                </div>
+              </div>
+
+              <div class="status-item">
+                <div class="status-item-top">
+                  <span>Cửa tủ</span>
+                  <div class="ic ic-gray"></div>
+                </div>
+                <div id="admin-door-status" class="status-item-val">--</div>
+              </div>
+
+              <div class="status-item">
+                <div class="status-item-top">
+                  <span>Kết nối thiết bị</span>
+                  <div class="ic ic-green"></div>
+                </div>
+                <div id="admin-device-status" class="status-item-val green">
+                  --
+                </div>
+              </div>
+            </div>
           </div>
-          <div id="admin-door-status" class="stat-val">...</div>
-        </div>
-        <div class="card stat-card">
-          <div class="stat-top">
-            <span>Kết nối thiết bị</span><span class="ic ic-green"></span>
+
+          <!-- Khối dưới: 2 thẻ chức năng Mở khóa khẩn cấp & Thu hồi tủ -->
+          <div class="action-grid">
+            <div class="card action-card action-card-danger">
+              <div>
+                <div class="action-top">
+                  <div class="ic ic-red"></div>
+                  <h4>Mở khóa khẩn cấp</h4>
+                </div>
+                <p class="action-desc" style="margin-top: 8px">
+                  Mở chốt cửa từ xa khi hỗ trợ khách. Không làm mất quyền của
+                  người thuê hiện tại.
+                </p>
+              </div>
+              <button id="btn-emergency-unlock" class="btn btn-danger btn-full">
+                Mở khóa khẩn cấp
+              </button>
+            </div>
+
+            <div class="card action-card action-card-revoke">
+              <div>
+                <div class="action-top">
+                  <div class="ic ic-amber"></div>
+                  <h4>Thu hồi tủ</h4>
+                </div>
+                <p class="action-desc" style="margin-top: 8px">
+                  Kết thúc phiên hiện tại, gửi lệnh xóa Face và đưa tủ về trạng
+                  thái sẵn sàng.
+                </p>
+              </div>
+              <button id="btn-revoke-locker" class="btn btn-warning btn-full">
+                Thu hồi tủ
+              </button>
+            </div>
           </div>
-          <div id="admin-device-status" class="stat-val green">...</div>
         </div>
       </section>
 
-      <!-- 3. Mở khóa khẩn cấp -->
-      <section class="card card-danger">
-        <div class="danger-head">
-          <span class="ic ic-red"></span>
-          <div>
-            <h3>Mở khóa khẩn cấp</h3>
-            <p>
-              Chỉ thực hiện sau khi đã xác minh danh tính người dùng tại tủ. Mọi
-              thao tác đều được ghi nhật ký.
-            </p>
-          </div>
-        </div>
-        <div class="unlock-form">
-          <div class="field">
-            <label for="admin-key">Mật khẩu Admin</label>
-            <input
-              type="password"
-              id="admin-key"
-              placeholder="Nhập mật khẩu Admin"
-            />
-          </div>
-          <div class="field">
-            <label for="unlock-reason">Lý do mở khóa</label>
-            <input
-              type="text"
-              id="unlock-reason"
-              placeholder="Lý do mở (ví dụ: hỗ trợ khách)"
-            />
-          </div>
-          <button class="btn btn-danger" onclick="handleAdminUnlock()">
-            Phát lệnh mở khẩn cấp
-          </button>
-        </div>
-      </section>
-
-      <!-- 4. Nhật ký sự kiện -->
+      <!-- 3. Bảng nhật ký sự kiện -->
       <section class="card">
         <div class="log-head">
           <div class="log-title">
-            <span class="ic ic-gray ic-log"></span>Nhật ký sự kiện (Event Logs)
+            <div class="ic ic-log"></div>
+            <span>Nhật ký sự kiện (Event Logs)</span>
           </div>
-          <button class="btn btn-success" onclick="fetchLogs()">
+          <button id="btn-refresh-logs" class="btn btn-success">
             Làm mới nhật ký
           </button>
         </div>
@@ -108,12 +173,13 @@
           </thead>
           <tbody id="logs-body">
             <tr>
-              <td colspan="5">Đang tải...</td>
+              <td colspan="5">Đang tải nhật ký...</td>
             </tr>
           </tbody>
         </table>
       </section>
-    </main>
+    </div>
+
     <script src="/js/admin.js"></script>
   </body>
 </html>
