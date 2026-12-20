@@ -4,10 +4,13 @@ const { getLatestFeedData, sendToFeed } = require("./adafruitService");
 
 const DOOR_OPEN_WARNING_SEC = 30; // Cảnh báo nếu cửa mở quá 30 giây
 const REGISTER_TIMEOUT_SEC = 32; // Tự động hủy phiên REGISTERING nếu quá 32s (nhường 2s cho ESP32)
+const OVERDUE_WARNING_HOURS = 24; // Cảnh báo Admin nếu quá 24 giờ không mở tủ
 
 let previousState = {
   face_status: null,
   door_overdue_logged: false,
+  overdue_24h_logged: false,
+  last_event_id: null,
 };
 
 function logEvent(sessionId, actor, action, result) {
@@ -29,18 +32,21 @@ async function runSyncCycle() {
 
         const currentSessionId = currentLocker.current_session_id || "SYSTEM";
 
-        // Kéo đồng thời cả 4 feed từ Adafruit IO
-        const [rawLocker, rawDoor, rawFace, rawDevice] = await Promise.all([
-          getLatestFeedData("locker-status"),
-          getLatestFeedData("door-status"),
-          getLatestFeedData("face-status"),
-          getLatestFeedData("device-status"),
-        ]);
+        // Kéo đồng thời cả 5 feed từ Adafruit IO
+        const [rawLocker, rawDoor, rawFace, rawDevice, rawEventLog] =
+          await Promise.all([
+            getLatestFeedData("locker-status"),
+            getLatestFeedData("door-status"),
+            getLatestFeedData("face-status"),
+            getLatestFeedData("device-status"),
+            getLatestFeedData("event-log"),
+          ]);
 
         const newLocker = rawLocker ? rawLocker.trim().toUpperCase() : null;
         const newDoor = rawDoor ? rawDoor.trim().toUpperCase() : null;
         const newFace = rawFace ? rawFace.trim().toUpperCase() : null;
         const newDevice = rawDevice ? rawDevice.trim().toLowerCase() : null;
+        const newEventLog = rawEventLog ? rawEventLog.trim() : null;
 
         // 1. Đồng bộ trạng thái tủ (locker-status: AVAILABLE, REGISTERING, OCCUPIED, RETURNING)
         const validStates = [
@@ -54,6 +60,9 @@ async function runSyncCycle() {
           validStates.includes(newLocker) &&
           newLocker !== currentLocker.current_state
         ) {
+          if (newLocker === "AVAILABLE") {
+            previousState.overdue_24h_logged = false;
+          }
           console.log(
             `[Sync Worker] Trạng thái tủ đổi: ${currentLocker.current_state} -> ${newLocker}`,
           );
@@ -62,13 +71,14 @@ async function runSyncCycle() {
           db.run(
             `UPDATE lockers SET current_state = ?, current_session_id = ? WHERE locker_id = 'locker_01'`,
             [newLocker, clearSession],
-            () =>
+            () => {
               logEvent(
                 currentSessionId,
                 "CLOUD_SYNC",
                 `STATE_${newLocker}`,
                 "SUCCESS",
-              ),
+              );
+            },
           );
         }
 
@@ -81,6 +91,9 @@ async function runSyncCycle() {
         ) {
           // Cửa vừa đổi trạng thái -> đặt lại cờ cảnh báo mở lâu
           previousState.door_overdue_logged = false;
+          if (newDoor === "OPEN" || newDoor === "OPENED") {
+            previousState.overdue_24h_logged = false;
+          }
 
           console.log(
             `[Sync Worker] Phát hiện cửa đổi trạng thái: ${currentLocker.door_status} -> ${newDoor}`,
@@ -103,6 +116,7 @@ async function runSyncCycle() {
               newDoor === "CLOSED" &&
               currentLocker.current_state === "RETURNING"
             ) {
+              previousState.overdue_24h_logged = false;
               console.log(
                 `[Sync Worker] Cửa đã đóng khi RETURNING -> Gửi lệnh RESET_USER & trả tủ về AVAILABLE`,
               );
@@ -281,6 +295,88 @@ async function runSyncCycle() {
               }
             },
           );
+        }
+
+        // 6. Cảnh báo quá hạn 24 giờ không mở tủ (Chỉ cảnh báo Admin, giữ nguyên quyền & Face)
+        if (
+          currentLocker.current_state === "OCCUPIED" &&
+          currentLocker.current_session_id
+        ) {
+          const activeSessionId = currentLocker.current_session_id;
+          db.get(
+            `SELECT start_time FROM sessions WHERE session_id = ?`,
+            [activeSessionId],
+            (sErr, sessionRow) => {
+              if (sErr || !sessionRow || !sessionRow.start_time) return;
+
+              const startedAtMs = new Date(
+                sessionRow.start_time.replace(" ", "T"),
+              ).getTime();
+              const lastOpenMs = currentLocker.last_open_time
+                ? new Date(
+                    currentLocker.last_open_time.replace(" ", "T"),
+                  ).getTime()
+                : NaN;
+
+              // Lấy mốc mới hơn giữa thời điểm đăng ký và lần mở cửa gần nhất
+              let refTimeMs = startedAtMs;
+              if (!Number.isNaN(lastOpenMs) && lastOpenMs > startedAtMs) {
+                refTimeMs = lastOpenMs;
+              }
+
+              const elapsedHours = (Date.now() - refTimeMs) / (1000 * 60 * 60);
+              if (
+                !Number.isNaN(refTimeMs) &&
+                elapsedHours >= OVERDUE_WARNING_HOURS &&
+                !previousState.overdue_24h_logged
+              ) {
+                previousState.overdue_24h_logged = true;
+                console.log(
+                  `[Sync Worker] CẢNH BÁO: Tủ đã quá hạn ${Math.floor(elapsedHours)} giờ chưa mở! (Giữ nguyên quyền thuê)`,
+                );
+                logEvent(activeSessionId, "SYSTEM", "OVERDUE_24H", "WARNING");
+              }
+            },
+          );
+        } else {
+          previousState.overdue_24h_logged = false;
+        }
+
+        // 7. Đồng bộ nhật ký sự kiện từ ESP32 (event-log)
+        if (newEventLog) {
+          try {
+            const evt = JSON.parse(newEventLog);
+            if (evt && typeof evt === "object") {
+              const eventId = evt.event_id || newEventLog;
+
+              if (eventId !== previousState.last_event_id) {
+                previousState.last_event_id = eventId;
+
+                const evtSession = evt.session_id || currentSessionId;
+                const evtActor = evt.actor || "ESP32";
+                const evtAction = evt.action || evt.event || "HARDWARE_EVENT";
+                const evtResult = evt.result || "INFO";
+
+                console.log(
+                  `[Sync Worker] Nhận event-log: ${evtAction} (${evtResult})`,
+                );
+                logEvent(evtSession, evtActor, evtAction, evtResult);
+              }
+            } else if (newEventLog !== previousState.last_event_id) {
+              previousState.last_event_id = newEventLog;
+              console.log(`[Sync Worker] Nhận event-log: ${newEventLog}`);
+              logEvent(currentSessionId, "ESP32", newEventLog, "INFO");
+            }
+          } catch (parseErr) {
+            // Dự phòng nếu ESP32 gửi chuỗi thường thay vì JSON
+            if (newEventLog !== previousState.last_event_id) {
+              previousState.last_event_id = newEventLog;
+              console.log(
+                `[Sync Worker] Nhận event-log (text): ${newEventLog}`,
+              );
+              logEvent(currentSessionId, "ESP32", newEventLog, "INFO");
+            }
+          }
         }
       },
     );

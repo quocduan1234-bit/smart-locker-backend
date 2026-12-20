@@ -190,19 +190,50 @@ app.get("/api/locker/status", (req, res) => {
         return res.json(publicStatus);
       }
 
-      // Nếu đã đăng nhập Admin -> trả kèm thông tin người dùng gần nhất
+      // Nếu đã đăng nhập Admin -> trả kèm thông tin người dùng gần nhất + cảnh báo quá hạn 24h
       db.get(
         `SELECT session_id, user_name, phone_number, status, start_time, end_time
          FROM sessions
          ORDER BY rowid DESC
          LIMIT 1`,
         (sErr, latestSession) => {
+          let isOverdue24h = false;
+          let overdueHours = 0;
+
+          if (
+            row.current_state === "OCCUPIED" &&
+            !sErr &&
+            latestSession &&
+            latestSession.start_time
+          ) {
+            const startedAtMs = new Date(
+              latestSession.start_time.replace(" ", "T"),
+            ).getTime();
+            const lastOpenMs = row.last_open_time
+              ? new Date(row.last_open_time.replace(" ", "T")).getTime()
+              : NaN;
+
+            // Lấy mốc mới hơn giữa thời điểm đăng ký và lần mở cửa gần nhất
+            let refTimeMs = startedAtMs;
+            if (!Number.isNaN(lastOpenMs) && lastOpenMs > startedAtMs) {
+              refTimeMs = lastOpenMs;
+            }
+
+            if (!Number.isNaN(refTimeMs)) {
+              const elapsedHours = (Date.now() - refTimeMs) / (1000 * 60 * 60);
+              overdueHours = Math.max(0, Math.floor(elapsedHours));
+              isOverdue24h = elapsedHours >= 24;
+            }
+          }
+
           res.json({
             ...row,
             is_session_owner: isSessionOwner,
             open_duration_sec: openDurationSec,
             door_open_overdue: doorOpenOverdue,
             register_remaining_sec: registerRemainingSec,
+            is_overdue_24h: isOverdue24h,
+            overdue_hours: overdueHours,
             latest_session: sErr ? null : latestSession || null,
           });
         },

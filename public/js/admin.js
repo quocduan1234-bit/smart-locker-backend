@@ -1,4 +1,5 @@
 let wasDoorOverdue = false;
+let wasOverdue24h = false;
 
 function renderDoorWarningBanner(isOverdue, durationSec) {
   let banner = document.getElementById("admin-door-warning");
@@ -22,6 +23,31 @@ function renderDoorWarningBanner(isOverdue, durationSec) {
   }
 
   banner.textContent = `CẢNH BÁO: Cửa tủ đã mở quá ${durationSec} giây chưa đóng! Vui lòng kiểm tra tủ hoặc liên hệ người dùng.`;
+  banner.style.display = "block";
+}
+
+function renderOverdue24hBanner(isOverdue24h, overdueHours) {
+  let banner = document.getElementById("admin-overdue-24h-warning");
+  if (!isOverdue24h) {
+    if (banner) banner.style.display = "none";
+    return;
+  }
+
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "admin-overdue-24h-warning";
+    banner.style.cssText =
+      "margin: 0 0 16px 0; padding: 12px 16px; border-radius: 10px; " +
+      "background: #fffbeb; border: 1px solid #fde68a; color: #b45309; " +
+      "font-weight: 600; font-size: 14px;";
+    const container =
+      document.querySelector(".container") ||
+      document.querySelector("main") ||
+      document.body;
+    container.prepend(banner);
+  }
+
+  banner.textContent = `CẢNH BÁO QUÁ HẠN: Tủ đã quá ${overdueHours} giờ chưa mở (vượt mốc 24 giờ). Quyền sử dụng và dữ liệu khuôn mặt vẫn được giữ nguyên.`;
   banner.style.display = "block";
 }
 
@@ -62,8 +88,19 @@ async function fetchAdminStatus() {
     if (isOverdue && !wasDoorOverdue) {
       fetchLogs();
     }
-
     wasDoorOverdue = isOverdue;
+
+    // Cảnh báo quá hạn 24 giờ không mở tủ (chỉ hiện trên Admin)
+    const isOverdue24h = Boolean(data.is_overdue_24h);
+    const overdueHours = Number(data.overdue_hours) || 0;
+
+    renderOverdue24hBanner(isOverdue24h, overdueHours);
+
+    if (isOverdue24h && !wasOverdue24h) {
+      fetchLogs();
+    }
+    wasOverdue24h = isOverdue24h;
+
     // 2. Cập nhật bảng thông tin người dùng gần nhất
     const latest = data.latest_session;
     const badgeEl = document.getElementById("tenant-status-badge");
@@ -116,14 +153,14 @@ async function fetchLogs() {
     tbody.innerHTML = logs
       .map(
         (log) => `
-        <tr>
-          <td>${log.timestamp || "--"}</td>
-          <td>${log.actor || "--"}</td>
-          <td>${log.action || "--"}</td>
-          <td>${log.result || "--"}</td>
-          <td>${log.session_id ? log.session_id.slice(0, 8) + "..." : "--"}</td>
-        </tr>
-      `,
+      <tr>
+        <td>${log.timestamp || "--"}</td>
+        <td>${log.actor || "--"}</td>
+        <td>${log.action || "--"}</td>
+        <td>${log.result || "--"}</td>
+        <td>${log.session_id ? log.session_id.slice(0, 8) + "..." : "--"}</td>
+      </tr>
+    `,
       )
       .join("");
   } catch (error) {

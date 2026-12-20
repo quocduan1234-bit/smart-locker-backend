@@ -71,10 +71,12 @@ async function fetchLockerStatus() {
         data.current_state === "AVAILABLE" ? "Sẵn sàng" : "Đang bận";
     }
 
-    // Hiển thị đếm ngược 30 giây khi đang REGISTERING và thông báo kết quả
+    // Hiển thị đếm ngược 30 giây khi đang REGISTERING, thông báo kết quả và ẩn khi tủ đã có người thuê
     if (msgBox) {
       if (data.current_state === "REGISTERING") {
         const remainingSec = Number(data.register_remaining_sec) || 0;
+        msgBox.style.display = "block";
+        msgBox.dataset.type = "registering";
         if (isOwner) {
           msgBox.innerHTML = `<div class="alert alert-info">Đang chờ quét khuôn mặt tại tủ... Thời gian còn lại: <strong>${remainingSec} giây</strong></div>`;
         } else {
@@ -84,13 +86,36 @@ async function fetchLockerStatus() {
         lastLockerState === "REGISTERING" &&
         data.current_state === "AVAILABLE"
       ) {
+        msgBox.style.display = "block";
+        msgBox.dataset.type = "error";
         msgBox.innerHTML = `<div class="alert" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">Đăng ký không thành công hoặc đã hết thời gian (30s). Tủ đã sẵn sàng, vui lòng thử lại.</div>`;
       } else if (
         lastLockerState === "REGISTERING" &&
         data.current_state === "OCCUPIED" &&
         isOwner
       ) {
+        msgBox.style.display = "block";
+        msgBox.dataset.type = "success";
         msgBox.innerHTML = `<div class="alert alert-info" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;">Đăng ký khuôn mặt thành công! Tủ đã được cấp quyền cho bạn.</div>`;
+      } else if (
+        data.current_state === "OCCUPIED" ||
+        data.current_state === "RETURNING"
+      ) {
+        // Ẩn thông báo mặc định "Tủ đang sẵn sàng..." khi đã có người thuê
+        if (
+          msgBox.dataset.type !== "success" &&
+          msgBox.dataset.type !== "returning"
+        ) {
+          msgBox.style.display = "none";
+        }
+      } else if (data.current_state === "AVAILABLE") {
+        msgBox.style.display = "block";
+        if (msgBox.dataset.type !== "error") {
+          if (lastLockerState && lastLockerState !== "AVAILABLE") {
+            msgBox.innerHTML = `<div class="alert alert-info">Tủ đang sẵn sàng. Vui lòng đăng ký để bắt đầu gửi đồ.</div>`;
+          }
+          msgBox.dataset.type = "ready";
+        }
       }
     }
 
@@ -170,7 +195,11 @@ async function handleRegister() {
     if (res.ok) {
       currentSessionId = result.session_id;
       localStorage.setItem("current_session_id", currentSessionId);
-      msgBox.innerHTML = `<div class="alert alert-info">${result.message}</div>`;
+      if (msgBox) {
+        msgBox.style.display = "block";
+        msgBox.dataset.type = "registering";
+        msgBox.innerHTML = `<div class="alert alert-info">${result.message}</div>`;
+      }
       fetchLockerStatus();
     } else {
       alert(result.error || "Đăng ký thất bại!");
@@ -199,6 +228,8 @@ async function handleConfirmEmpty() {
 
     if (res.ok) {
       if (msgBox) {
+        msgBox.style.display = "block";
+        msgBox.dataset.type = "returning";
         msgBox.innerHTML = `<div class="alert alert-info">${result.message}</div>`;
       }
       alert(
