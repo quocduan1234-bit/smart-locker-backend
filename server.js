@@ -494,6 +494,11 @@ app.get("/api/admin/logs", requireAdminApi, (req, res) => {
   );
 });
 
+// 7. API: Tải file locker.db về máy tính (chỉ Admin mới gọi được)
+app.get("/api/admin/download-db", requireAdminApi, (req, res) => {
+  res.download("./locker.db", "locker.db");
+});
+
 // ============================================================================
 // KHỞI CHẠY SERVER
 // ============================================================================

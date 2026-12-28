@@ -170,11 +170,12 @@ Hệ thống giao tiếp thông qua 6 feed ở chế độ **Private** trên Ada
 | `GET`       | `/api/locker/status`        | Lấy trạng thái tủ, cửa, đếm ngược 30s, cảnh báo cửa mở; trả kèm thông tin người thuê & cảnh báo 24h nếu đã đăng nhập Admin               |
 | `POST`      | `/api/register`             | Đăng ký phiên sử dụng mới (`user_name`, `phone_number`) và gửi lệnh `REGISTER`                                                           |
 | `POST`      | `/api/return/confirm-empty` | Chủ phiên xác nhận đã lấy hết đồ (`CONFIRM_EMPTY`) khi trả tủ (Luồng A)                                                                  |
-| `POST`      | `/api/admin/login`          | Xác thực `ADMIN_SECRET_KEY` và cấp phiên đăng nhập Admin (`HttpOnly Cookie`)                                                             |
+| `POST`      | `/api/admin/login`          | Xác thực `ADMIN_USERNAME` / `ADMIN_PASSWORD` và cấp phiên đăng nhập Admin (`HttpOnly Cookie`)                                            |
 | `POST`      | `/api/admin/logout`         | Đăng xuất và xóa cookie phiên Admin                                                                                                      |
 | `POST`      | `/api/admin/unlock`         | Gửi lệnh mở khóa khẩn cấp (`ADMIN_UNLOCK`) có ghi nhật ký (giữ nguyên quyền `OCCUPIED`)                                                  |
 | `GET`       | `/api/admin/logs`           | Lấy 50 bản ghi nhật ký sự kiện mới nhất từ bảng `event_logs` (yêu cầu quyền Admin)                                                       |
 | `POST`      | `/api/admin/revoke`         | Admin thu hồi tủ: gửi lệnh `RESET_USER`, đưa tủ về `AVAILABLE`, cập nhật phiên `REVOKED` và ghi log `ADMIN_REVOKE` (yêu cầu quyền Admin) |
+| `GET`       | `/api/admin/download-db`    | Tải tệp cơ sở dữ liệu `locker.db` về máy tính (yêu cầu quyền Admin)                                                                      |
 
 ---
 
