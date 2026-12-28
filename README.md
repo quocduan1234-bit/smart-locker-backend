@@ -79,15 +79,36 @@ Hệ thống giao tiếp thông qua 6 feed ở chế độ **Private** trên Ada
 
 ---
 
-## 4. Tính năng nổi bật & Xử lý ngoại lệ (Web & Backend)
+## 4. Danh sách chức năng hiện có (Web & Backend)
 
-- **Quản lý 4 trạng thái FSM (`AVAILABLE` -> `REGISTERING` -> `OCCUPIED` -> `RETURNING`):** Chặn đăng ký trùng lặp khi tủ đang bận; tự động ẩn khung thông báo sẵn sàng trên Web User khi đã có người thuê.
-- **Đếm ngược & Tự hủy phiên đăng ký quá hạn (30s):** Web User hiển thị đếm ngược thời gian thực; `syncWorker.js` tự động hủy phiên sau 32 giây (nhường 2 giây cho ESP32) nếu quét mặt lỗi hoặc hết giờ, gửi lệnh `RESET_USER` và trả tủ về `AVAILABLE`.
-- **Cảnh báo quên đóng cửa (30s):** Khi `door-status` mở quá 30 giây, hệ thống ghi 1 dòng cảnh báo `DOOR_OPEN_TIMEOUT` (`WARNING`) và hiển thị banner đỏ trên cả Web User lẫn Web Admin.
-- **Cảnh báo quá hạn 24 giờ không mở tủ:** Chỉ hiển thị banner vàng/cam và ghi log `OVERDUE_24H` (`WARNING`) dành riêng cho **Web Admin**; tuyệt đối không tự xóa dữ liệu khuôn mặt, không thu hồi quyền và không cấp tủ cho người mới.
-- **Trả tủ an toàn (Luồng A):** Chỉ cho phép thiết bị đang giữ `session_id` hợp lệ xác nhận trả tủ khi tủ ở trạng thái `OCCUPIED` và cửa đang mở (`OPEN`/`OPENED`); hoàn tất trả tủ và gửi `RESET_USER` sau khi cửa đóng lại (`CLOSED`).
-- **Đồng bộ nhật ký phần cứng (`event-log`):** Tự động đọc feed `event-log` từ ESP32, lọc trùng theo `event_id` và lưu vào bảng `event_logs`.
-- **Bảo mật & Phân quyền:** Trang quản trị yêu cầu đăng nhập qua `login.html` (`HttpOnly Cookie`). API công khai `/api/locker/status` ẩn toàn bộ thông tin nhạy cảm (`user_name`, `phone_number`, `current_session_id`, cảnh báo 24h) nếu chưa đăng nhập Admin.
+### 4.1. Giao diện Người dùng (Web User - `index.html` / `user.js`)
+
+- **Theo dõi trạng thái thời gian thực:** Tự động cập nhật (polling mỗi 1 giây) trạng thái tủ (`AVAILABLE`, `REGISTERING`, `OCCUPIED`, `RETURNING`), trạng thái cửa (`OPEN`/`CLOSED`) và huy hiệu sẵn sàng/đang bận.
+- **Đăng ký sử dụng tủ:** Nhập họ tên và số điện thoại (`POST /api/register`), kiểm tra dữ liệu đầu vào, lưu `session_id` vào `localStorage` để định danh chủ phiên và gửi lệnh `REGISTER` xuống tủ qua Adafruit IO.
+- **Chặn đăng ký trùng & ẩn thông báo thừa:** Tự động khóa nút đăng ký khi tủ đang bận (`REGISTERING`, `OCCUPIED`, `RETURNING`); tự động ẩn khung thông báo mặc định _"Tủ đang sẵn sàng..."_ khi tủ đã có người thuê.
+- **Đếm ngược & thông báo kết quả quét mặt (30s):** Hiển thị đồng hồ đếm ngược thời gian thực khi đang `REGISTERING`; phân biệt thông báo cho chủ phiên và người khác; hiển thị kết quả xanh khi thành công hoặc báo lỗi đỏ khi thất bại/hết giờ.
+- **Xác nhận trả tủ an toàn (Luồng A):** Chỉ mở khóa nút _"Xác nhận đã lấy hết đồ"_ (`POST /api/return/confirm-empty`) khi tủ đang `OCCUPIED`, đúng thiết bị giữ `session_id` chủ phiên và cửa đang mở (`OPEN`/`OPENED`). Tự động xóa `current_session_id` trên trình duyệt khi tủ hoàn tất trả về `AVAILABLE`.
+- **Cảnh báo quên đóng cửa (>30 giây):** Tự động hiển thị banner cảnh báo đỏ kèm số giây đang mở và đổi màu chữ trạng thái cửa sang đỏ; banner tự ẩn khi cửa đóng lại.
+
+### 4.2. Giao diện Quản trị viên (Web Admin - `login.html`, `admin.html` / `admin.js`)
+
+- **Đăng nhập & đăng xuất bảo mật:** Xác thực qua `ADMIN_SECRET_KEY` bằng `HttpOnly Cookie` (`/api/admin/login`, `/api/admin/logout`); chặn truy cập trái phép vào các API quản trị khi chưa đăng nhập.
+- **Giám sát tổng quan theo thời gian thực:** Theo dõi trạng thái tủ (`locker-status`), cảm biến cửa (`door-status`), tình trạng kết nối thiết bị (`device-status`: `online`/`offline`) và thông tin người đang thuê tủ.
+- **Cảnh báo quên đóng cửa (>30 giây):** Hiển thị banner cảnh báo đỏ kèm thời gian cửa mở quá hạn; tự ẩn khi cửa đóng lại.
+- **Cảnh báo quá hạn 24 giờ không mở tủ:** Chỉ hiển thị banner màu vàng/cam dành riêng cho Admin khi tủ ở trạng thái `OCCUPIED` quá 24 giờ chưa mở cửa (tự ẩn khi người dùng mở cửa trở lại).
+- **Mở khóa khẩn cấp:** Cho phép Admin gửi lệnh `ADMIN_UNLOCK` xuống tủ (`POST /api/admin/unlock`) khi cần hỗ trợ; hệ thống vẫn giữ nguyên trạng thái `OCCUPIED` và quyền sử dụng của người thuê.
+- **Xem nhật ký sự kiện:** Hiển thị 50 bản ghi gần nhất từ bảng `event_logs` (`GET /api/admin/logs`) theo múi giờ Việt Nam (`localtime`), gồm cả sự kiện từ Web/Backend lẫn sự kiện đồng bộ từ phần cứng ESP32.
+- **Thu hồi tủ có kiểm soát:** Cho phép Admin thu hồi quyền sử dụng (`POST /api/admin/revoke`), gửi lệnh `RESET_USER` xuống ESP32, chuyển `locker-status` về `AVAILABLE`, đánh dấu phiên `REVOKED` và ghi nhật ký `ADMIN_REVOKE`.
+
+### 4.3. Backend, Đồng bộ Cloud & Xử lý ngoại lệ (`server.js`, `syncWorker.js`)
+
+- **Quản lý máy trạng thái 4 bước (FSM):** Kiểm soát chuyển đổi hợp lệ giữa `AVAILABLE`, `REGISTERING`, `OCCUPIED` và `RETURNING`; mở/đóng cửa thông thường hoặc Admin mở khẩn cấp không làm mất quyền sử dụng.
+- **Đồng bộ 5 feed thời gian thực (`syncWorker.js`):** Tự động kéo định kỳ mỗi 8 giây từ Adafruit IO (`locker-status`, `door-status`, `face-status`, `device-status`, `event-log`) về SQLite (`locker.db`).
+- **Tự hủy phiên đăng ký quá hạn (>32 giây):** Nhường 2 giây cho ESP32 phản hồi; nếu không có kết quả `SUCCESS`, Backend tự chuyển phiên sang `TIMEOUT`, ghi log `REGISTER_TIMEOUT`, gửi lệnh `RESET_USER` và đưa tủ về `AVAILABLE`.
+- **Hoàn tất trả tủ khi đóng cửa:** Khi tủ đang `RETURNING` và cảm biến cửa chuyển sang `CLOSED`, tự động đánh dấu phiên `COMPLETED`, ghi log `SESSION_COMPLETED`, gửi lệnh `RESET_USER` xóa dữ liệu khuôn mặt và trả tủ về `AVAILABLE`.
+- **Ghi log cảnh báo chống trùng:** Chỉ ghi **1 dòng** `DOOR_OPEN_TIMEOUT` (`WARNING`) cho mỗi lần mở cửa quá 30 giây và **1 dòng** `OVERDUE_24H` (`WARNING`) cho mỗi đợt quá hạn 24 giờ; quá hạn 24h **không** tự xóa khuôn mặt, **không** thu hồi quyền và **không** cấp tủ cho người mới.
+- **Đồng bộ & lọc trùng nhật ký phần cứng (`event-log`):** Đọc bản tin JSON (hoặc text dự phòng) từ feed `event-log` của ESP32, lọc trùng theo `event_id` trước khi lưu vào bảng `event_logs`.
+- **Bảo vệ dữ liệu & khóa API:** Giấu kín `AIO_KEY` và `ADMIN_SECRET_KEY` trong biến môi trường (`.env`); API công khai `GET /api/locker/status` tự động ẩn các trường nhạy cảm (`user_name`, `phone_number`, `current_session_id`, `latest_session`, `is_overdue_24h`) khi chưa đăng nhập Admin.
 
 ---
 
@@ -144,15 +165,16 @@ Hệ thống giao tiếp thông qua 6 feed ở chế độ **Private** trên Ada
 
 ## 6. Danh sách REST API nội bộ
 
-| Phương thức | Endpoint                    | Mô tả chức năng                                                                                                            |
-| :---------- | :-------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
-| `GET`       | `/api/locker/status`        | Lấy trạng thái tủ, cửa, đếm ngược 30s, cảnh báo cửa mở; trả kèm thông tin người thuê & cảnh báo 24h nếu đã đăng nhập Admin |
-| `POST`      | `/api/register`             | Đăng ký phiên sử dụng mới (`user_name`, `phone_number`) và gửi lệnh `REGISTER`                                             |
-| `POST`      | `/api/return/confirm-empty` | Chủ phiên xác nhận đã lấy hết đồ (`CONFIRM_EMPTY`) khi trả tủ (Luồng A)                                                    |
-| `POST`      | `/api/admin/login`          | Xác thực `ADMIN_SECRET_KEY` và cấp phiên đăng nhập Admin (`HttpOnly Cookie`)                                               |
-| `POST`      | `/api/admin/logout`         | Đăng xuất và xóa cookie phiên Admin                                                                                        |
-| `POST`      | `/api/admin/unlock`         | Gửi lệnh mở khóa khẩn cấp (`ADMIN_UNLOCK`) có ghi nhật ký (giữ nguyên quyền `OCCUPIED`)                                    |
-| `GET`       | `/api/admin/logs`           | Lấy 50 bản ghi nhật ký sự kiện mới nhất từ bảng `event_logs` (yêu cầu quyền Admin)                                         |
+| Phương thức | Endpoint                    | Mô tả chức năng                                                                                                                          |
+| :---------- | :-------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`       | `/api/locker/status`        | Lấy trạng thái tủ, cửa, đếm ngược 30s, cảnh báo cửa mở; trả kèm thông tin người thuê & cảnh báo 24h nếu đã đăng nhập Admin               |
+| `POST`      | `/api/register`             | Đăng ký phiên sử dụng mới (`user_name`, `phone_number`) và gửi lệnh `REGISTER`                                                           |
+| `POST`      | `/api/return/confirm-empty` | Chủ phiên xác nhận đã lấy hết đồ (`CONFIRM_EMPTY`) khi trả tủ (Luồng A)                                                                  |
+| `POST`      | `/api/admin/login`          | Xác thực `ADMIN_SECRET_KEY` và cấp phiên đăng nhập Admin (`HttpOnly Cookie`)                                                             |
+| `POST`      | `/api/admin/logout`         | Đăng xuất và xóa cookie phiên Admin                                                                                                      |
+| `POST`      | `/api/admin/unlock`         | Gửi lệnh mở khóa khẩn cấp (`ADMIN_UNLOCK`) có ghi nhật ký (giữ nguyên quyền `OCCUPIED`)                                                  |
+| `GET`       | `/api/admin/logs`           | Lấy 50 bản ghi nhật ký sự kiện mới nhất từ bảng `event_logs` (yêu cầu quyền Admin)                                                       |
+| `POST`      | `/api/admin/revoke`         | Admin thu hồi tủ: gửi lệnh `RESET_USER`, đưa tủ về `AVAILABLE`, cập nhật phiên `REVOKED` và ghi log `ADMIN_REVOKE` (yêu cầu quyền Admin) |
 
 ---
 
@@ -161,3 +183,15 @@ Hệ thống giao tiếp thông qua 6 feed ở chế độ **Private** trên Ada
 - **Chu kỳ đồng bộ Cloud:** Gói Adafruit IO Free giới hạn tối đa **30 lượt ghi dữ liệu/phút**, do đó chu kỳ đồng bộ ngầm trong `syncWorker.js` được đặt ở mức **8 giây** và phần cứng chỉ nên gửi dữ liệu khi trạng thái thay đổi để tránh bị giới hạn tốc độ (Rate Limit).
 - **Đồng bộ múi giờ khi triển khai Cloud (Render):** Khi đưa lên Render, thêm biến môi trường `TZ=Asia/Ho_Chi_Minh` trong mục **Environment** để thời gian lưu trong SQLite và hiển thị trên bảng nhật ký khớp giờ Việt Nam (GMT+7).
 - **Giới hạn phần cứng:** Camera RGB thông thường trên ESP32-S3-CAM phục vụ mục đích học tập, không tương đương hệ thống nhận diện chiều sâu 3D thương mại. Cảm biến từ MC-38 chỉ xác nhận vị trí đóng/mở cánh cửa, không kiểm tra vật thể bên trong ngăn tủ.
+
+---
+
+## 8. Danh sách thành viên nhóm 12
+
+| STT | Họ và tên       |   MSSV   |
+| :-: | :-------------- | :------: |
+|  1  | Lê Trung Hiếu   | 24142191 |
+|  2  | Nguyễn Quốc Bảo | 24119111 |
+|  3  | Phó Phát Tâm    | 24119192 |
+|  4  | Nguyễn Rô Bin   | 24119114 |
+|  5  | Nội Quốc Duẩn   | 24119119 |
