@@ -159,7 +159,7 @@ Hệ thống giao tiếp thông qua 6 feed ở chế độ **Private** trên Ada
 5. **Truy cập giao diện trên trình duyệt:**
    - **Trang Người dùng (Web User):** `http://localhost:3000`
    - **Trang Đăng nhập Admin:** `http://localhost:3000/login`
-   - **Trang Quản trị (Web Admin):** `http://localhost:3000/admin` (Mật khẩu mặc định: `admin123`)
+   - **Trang Quản trị (Web Admin):** `http://localhost:3000/admin`
 
 ---
 
