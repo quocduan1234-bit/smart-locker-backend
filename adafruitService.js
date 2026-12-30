@@ -48,4 +48,23 @@ async function getLatestFeedData(feedKey) {
   }
 }
 
-module.exports = { sendToFeed, getLatestFeedData };
+// Hàm đọc cả giá trị lẫn thời điểm cập nhật mới nhất từ một feed
+async function getLatestFeedEntry(feedKey) {
+  try {
+    const response = await axios.get(`${BASE_URL}/${feedKey}/data/last`, {
+      headers,
+    });
+    return {
+      value: response.data.value,
+      updated_at: response.data.updated_at || response.data.created_at,
+    };
+  } catch (error) {
+    console.error(
+      `Lỗi đọc dữ liệu từ feed ${feedKey}:`,
+      error.response?.data || error.message,
+    );
+    return null;
+  }
+}
+
+module.exports = { sendToFeed, getLatestFeedData, getLatestFeedEntry };

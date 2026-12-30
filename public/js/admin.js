@@ -64,6 +64,24 @@ async function fetchAdminStatus() {
     stateEl.textContent = data.current_state || "--";
     deviceEl.textContent = data.device_status || "--";
 
+    // Cập nhật huy hiệu Trực tuyến / Ngoại tuyến ở thanh tiêu đề
+    const headerBadge = document.getElementById("headerDeviceBadge");
+    if (headerBadge) {
+      const isOnline =
+        String(data.device_status || "").toLowerCase() === "online";
+      if (isOnline) {
+        headerBadge.textContent = "Trực tuyến";
+        headerBadge.style.color = "";
+        headerBadge.style.background = "";
+        headerBadge.style.borderColor = "";
+      } else {
+        headerBadge.textContent = "Ngoại tuyến";
+        headerBadge.style.color = "#ef4444";
+        headerBadge.style.background = "rgba(239, 68, 68, 0.15)";
+        headerBadge.style.borderColor = "rgba(239, 68, 68, 0.4)";
+      }
+    }
+
     // Đổi màu trạng thái tủ trực quan
     stateEl.className = "status-item-val";
     if (data.current_state === "AVAILABLE") stateEl.classList.add("green");

@@ -159,7 +159,9 @@ app.get("/api/locker/status", (req, res) => {
     const isDoorOpen = doorState === "OPEN" || doorState === "OPENED";
     let openDurationSec = 0;
 
-    if (isDoorOpen && row.last_open_time) {
+    const isDeviceOnline = (row.device_status || "").toLowerCase() === "online";
+
+    if (isDeviceOnline && isDoorOpen && row.last_open_time) {
       const openedAtMs = new Date(
         row.last_open_time.replace(" ", "T"),
       ).getTime();
@@ -170,7 +172,8 @@ app.get("/api/locker/status", (req, res) => {
         );
       }
     }
-    const doorOpenOverdue = isDoorOpen && openDurationSec >= 30;
+    const doorOpenOverdue =
+      isDeviceOnline && isDoorOpen && openDurationSec >= 30;
 
     // Hàm gửi phản hồi chung sau khi đã có registerRemainingSec
     const sendResponse = (registerRemainingSec) => {
@@ -282,6 +285,23 @@ app.post("/api/register", (req, res) => {
         return res
           .status(400)
           .json({ error: "Tủ hiện không khả dụng để đăng ký." });
+      }
+
+      // Chặn đăng ký nếu thiết bị đang ngoại tuyến (offline)
+      const isOnline = (locker.device_status || "").toLowerCase() === "online";
+      if (!isOnline) {
+        return res.status(400).json({
+          error:
+            "Thiết bị đang ngoại tuyến (offline). Không thể đăng ký lúc này.",
+        });
+      }
+
+      // Chặn đăng ký nếu cửa tủ đang mở
+      const doorState = (locker.door_status || "").toUpperCase();
+      if (doorState === "OPEN" || doorState === "OPENED") {
+        return res.status(400).json({
+          error: "Cửa tủ đang mở. Vui lòng đóng kín cửa trước khi đăng ký.",
+        });
       }
 
       const sessionId = uuidv4();

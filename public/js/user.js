@@ -50,6 +50,11 @@ async function fetchLockerStatus() {
     const msgBox = document.getElementById("message-box");
 
     const isOwner = Boolean(data.is_session_owner);
+    const isDeviceOnline =
+      String(data.device_status || "").toLowerCase() === "online";
+    const isDoorCurrentlyOpen = ["OPEN", "OPENED"].includes(
+      String(data.door_status || "").toUpperCase(),
+    );
 
     stateElem.innerText = data.current_state;
 
@@ -67,8 +72,16 @@ async function fetchLockerStatus() {
     renderUserDoorWarning(isOverdue, openSec);
 
     if (topBadge) {
-      topBadge.innerText =
-        data.current_state === "AVAILABLE" ? "Sẵn sàng" : "Đang bận";
+      if (!isDeviceOnline) {
+        topBadge.innerText = "Ngoại tuyến";
+        topBadge.style.color = "#dc2626";
+        topBadge.style.background = "#fef2f2";
+      } else {
+        topBadge.innerText =
+          data.current_state === "AVAILABLE" ? "Sẵn sàng" : "Đang bận";
+        topBadge.style.color = "";
+        topBadge.style.background = "";
+      }
     }
 
     // Hiển thị đếm ngược 30 giây khi đang REGISTERING, thông báo kết quả và ẩn khi tủ đã có người thuê
@@ -126,12 +139,24 @@ async function fetchLockerStatus() {
     }
 
     // Cập nhật nút Đăng ký
-    if (data.current_state === "AVAILABLE") {
-      stateElem.className = "status status-available";
-      btnRegister.disabled = false;
-    } else {
-      stateElem.className = "status status-busy";
-      btnRegister.disabled = true; // Chặn đăng ký khi tủ bận/đang có người
+    const isAvailable = data.current_state === "AVAILABLE";
+    stateElem.className = isAvailable
+      ? "status status-available"
+      : "status status-busy";
+
+    if (btnRegister) {
+      const canRegister = isDeviceOnline && isAvailable && !isDoorCurrentlyOpen;
+      btnRegister.disabled = !canRegister;
+
+      if (!isDeviceOnline) {
+        btnRegister.innerText = "Tủ đang ngoại tuyến (offline)";
+      } else if (!isAvailable) {
+        btnRegister.innerText = "Tủ hiện đang bận";
+      } else if (isDoorCurrentlyOpen) {
+        btnRegister.innerText = "Vui lòng đóng cửa tủ trước";
+      } else {
+        btnRegister.innerText = "Gửi yêu cầu đăng ký →";
+      }
     }
 
     // Cập nhật nút Xác nhận trả tủ theo Luồng A

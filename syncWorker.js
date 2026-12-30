@@ -1,7 +1,12 @@
 const { v4: uuidv4 } = require("uuid");
 const db = require("./database");
-const { getLatestFeedData, sendToFeed } = require("./adafruitService");
+const {
+  getLatestFeedData,
+  getLatestFeedEntry,
+  sendToFeed,
+} = require("./adafruitService");
 
+const DEVICE_OFFLINE_TIMEOUT_MS = 30 * 1000; // Quá 30s không nhận nhịp tim -> offline
 const DOOR_OPEN_WARNING_SEC = 30; // Cảnh báo nếu cửa mở quá 30 giây
 const REGISTER_TIMEOUT_SEC = 32; // Tự động hủy phiên REGISTERING nếu quá 32s (nhường 2s cho ESP32)
 const OVERDUE_WARNING_HOURS = 24; // Cảnh báo Admin nếu quá 24 giờ không mở tủ
@@ -33,20 +38,31 @@ async function runSyncCycle() {
         const currentSessionId = currentLocker.current_session_id || "SYSTEM";
 
         // Kéo đồng thời cả 5 feed từ Adafruit IO
-        const [rawLocker, rawDoor, rawFace, rawDevice, rawEventLog] =
+        const [rawLocker, rawDoor, rawFace, rawDeviceEntry, rawEventLog] =
           await Promise.all([
             getLatestFeedData("locker-status"),
             getLatestFeedData("door-status"),
             getLatestFeedData("face-status"),
-            getLatestFeedData("device-status"),
+            getLatestFeedEntry("device-status"),
             getLatestFeedData("event-log"),
           ]);
 
         const newLocker = rawLocker ? rawLocker.trim().toUpperCase() : null;
         const newDoor = rawDoor ? rawDoor.trim().toUpperCase() : null;
         const newFace = rawFace ? rawFace.trim().toUpperCase() : null;
-        const newDevice = rawDevice ? rawDevice.trim().toLowerCase() : null;
         const newEventLog = rawEventLog ? rawEventLog.trim() : null;
+
+        let newDevice = null;
+        if (rawDeviceEntry && rawDeviceEntry.value) {
+          const val = rawDeviceEntry.value.trim().toLowerCase();
+          const updatedMs = rawDeviceEntry.updated_at
+            ? new Date(rawDeviceEntry.updated_at).getTime()
+            : NaN;
+          const isStale =
+            !Number.isNaN(updatedMs) &&
+            Date.now() - updatedMs > DEVICE_OFFLINE_TIMEOUT_MS;
+          newDevice = isStale ? "offline" : val;
+        }
 
         // 1. Đồng bộ trạng thái tủ (locker-status: AVAILABLE, REGISTERING, OCCUPIED, RETURNING)
         const validStates = [
