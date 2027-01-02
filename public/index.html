@@ -4,81 +4,381 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Smart Locker - Locker 01</title>
-    <link rel="stylesheet" href="/css/user_style.css" />
+    <link rel="stylesheet" href="/css/style.css" />
   </head>
   <body>
-    <main class="container">
-      <header class="card">
-        <div class="row-between">
-          <span class="logo"></span>
-          <span class="badge-ready">Sẵn sàng</span>
-        </div>
-        <h1>Smart Locker - Locker 01</h1>
-        <p class="sub">Đề tài nhóm 12</p>
-      </header>
+    <!-- =========================================================
+         1. GIAO DIỆN NGƯỜI DÙNG (Mặc định hiển thị khi mở link)
+    ========================================================== -->
+    <div id="view-user" class="page-view">
+      <main class="container">
+        <header class="card">
+          <div class="row-between">
+            <span class="logo"></span>
+            <span class="badge-ready">Sẵn sàng</span>
+          </div>
+          <h1>Smart Locker - Locker 01</h1>
+          <div class="row-between" style="margin-top: 6px">
+            <p class="sub" style="margin: 0">Đề tài nhóm 12</p>
+            <button
+              type="button"
+              id="btn-open-admin"
+              class="btn-nav-admin"
+              onclick="openAdminArea()"
+            >
+              Đăng nhập Admin
+            </button>
+          </div>
+        </header>
 
-      <section class="card">
-        <div class="row-between border-b">
-          <h3>Trạng thái thời gian thực</h3>
-          <small class="live">TRỰC TIẾP</small>
-        </div>
-        <div class="row-between border-b">
-          <span class="icon-lock">Trạng thái tủ</span>
-          <span id="locker-state" class="status status-available"
-            >Đang tải...</span
+        <section class="card">
+          <div class="row-between border-b">
+            <h3>Trạng thái thời gian thực</h3>
+            <small class="live">TRỰC TIẾP</small>
+          </div>
+          <div class="row-between border-b">
+            <span class="icon-lock">Trạng thái tủ</span>
+            <span id="locker-state" class="status status-available">
+              Đang tải...
+            </span>
+          </div>
+          <div class="row-between">
+            <span class="icon-door">Trạng thái cửa</span>
+            <span id="door-status" class="badge-door">Đang tải...</span>
+          </div>
+        </section>
+
+        <section class="card" id="register-section">
+          <h3><span class="step blue">01</span> Đăng ký gửi đồ</h3>
+          <p class="sub">
+            Nhập thông tin và hướng mặt vào camera trên tủ trong 30 giây
+          </p>
+          <label for="user-name">Họ và tên *</label>
+          <input type="text" id="user-name" placeholder="Nguyễn Văn A" />
+          <label for="phone-number">Số điện thoại *</label>
+          <input type="tel" id="phone-number" placeholder="0901234567" />
+          <button
+            id="btn-register"
+            class="btn primary"
+            onclick="handleRegister()"
           >
-        </div>
-        <div class="row-between">
-          <span class="icon-door">Trạng thái cửa</span>
-          <span id="door-status" class="badge-door">Đang tải...</span>
-        </div>
-      </section>
+            Gửi yêu cầu đăng ký
+          </button>
+          <p class="note icon-shield">
+            Thông tin chỉ dùng để xác thực sử dụng tủ
+          </p>
+        </section>
 
-      <section class="card" id="register-section">
-        <h3><span class="step blue">01</span> Đăng ký gửi đồ</h3>
-        <p class="sub">
-          Nhập thông tin và hướng mặt vào camera trên tủ trong 30 giây
-        </p>
-        <label>Họ và tên *</label>
-        <input type="text" id="user-name" placeholder="Nguyễn Văn A" />
-        <label>Số điện thoại *</label>
-        <input type="tel" id="phone-number" placeholder="0901234567" />
-        <button
-          id="btn-register"
-          class="btn primary"
-          onclick="handleRegister()"
-        >
-          Gửi yêu cầu đăng ký
-        </button>
-        <p class="note icon-shield">
-          Thông tin chỉ dùng để xác thực sử dụng tủ
-        </p>
-      </section>
-
-      <div id="message-box">
-        <div class="alert alert-info">
-          Tủ đang sẵn sàng. Vui lòng đăng ký để bắt đầu gửi đồ.
+        <div id="message-box">
+          <div class="alert alert-info">
+            Tủ đang sẵn sàng. Vui lòng đăng ký để bắt đầu gửi đồ.
+          </div>
         </div>
+
+        <section class="card" id="return-section">
+          <h3><span class="step green">02</span> Xác nhận trả tủ</h3>
+          <p class="sub">
+            Sau khi mở tủ lấy hết đồ, vui lòng bấm xác nhận bên dưới trước khi
+            đóng cửa
+          </p>
+          <button
+            id="btn-confirm-empty"
+            class="btn success"
+            onclick="handleConfirmEmpty()"
+          >
+            Đã lấy hết đồ
+          </button>
+          <p id="return-hint" class="note"></p>
+        </section>
+
+        <footer class="note">Liên hệ nhóm 12 nếu tủ gặp vấn đề</footer>
+      </main>
+    </div>
+
+    <!-- =========================================================
+         2. GIAO DIỆN ĐĂNG NHẬP QUẢN TRỊ VIÊN
+    ========================================================== -->
+    <div id="view-login" class="page-view" style="display: none">
+      <main class="login-wrapper">
+        <div class="login-card">
+          <!-- Phần đầu nền tối -->
+          <header class="login-header">
+            <div class="brand">
+              <div class="brand-icon" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                  <circle cx="12" cy="16" r="1"></circle>
+                </svg>
+              </div>
+              <div>
+                <strong>SMART LOCKER</strong>
+                <small>ADMIN CONSOLE</small>
+              </div>
+            </div>
+
+            <h1>Đăng nhập Quản trị viên</h1>
+            <p>Xác thực quyền truy cập hệ thống giám sát Locker 01</p>
+          </header>
+
+          <!-- Phần biểu mẫu đăng nhập -->
+          <form id="login-form" class="login-body" autocomplete="off">
+            <div class="field">
+              <label for="admin-username">Tên đăng nhập</label>
+              <input
+                type="text"
+                id="admin-username"
+                name="username"
+                placeholder="Nhập tài khoản quản trị"
+                required
+              />
+            </div>
+
+            <div class="field">
+              <label for="admin-password">Mật khẩu</label>
+              <input
+                type="password"
+                id="admin-password"
+                name="password"
+                placeholder="Nhập mật khẩu"
+                required
+              />
+            </div>
+
+            <div id="login-error" class="error-box" role="alert"></div>
+
+            <button type="submit" id="btn-login" class="btn-login">
+              <span>Đăng nhập hệ thống</span>
+              <span class="arrow">→</span>
+            </button>
+          </form>
+
+          <!-- Phần chân thẻ -->
+          <footer class="login-footer">
+            <span>Smart Locker IoT • Locker 01</span>
+            <button
+              type="button"
+              id="btn-back-user"
+              class="btn-link-back"
+              onclick="showView('view-user')"
+            >
+              ← Quay lại trang người dùng
+            </button>
+          </footer>
+        </div>
+      </main>
+    </div>
+
+    <!-- =========================================================
+         3. GIAO DIỆN QUẢN TRỊ VIÊN (ADMIN)
+    ========================================================== -->
+    <div id="view-admin" class="page-view" style="display: none">
+      <div class="container">
+        <!-- 1. Thanh tiêu đề nền tối -->
+        <header class="hero">
+          <div class="hero-top">
+            <div class="brand">
+              <div class="brand-icon"></div>
+              <div>
+                <strong>SMART LOCKER</strong>
+                <small>ADMIN CONSOLE</small>
+              </div>
+            </div>
+            <div class="hero-actions">
+              <span id="headerDeviceBadge" class="badge-online">
+                Đang kiểm tra...
+              </span>
+              <button
+                type="button"
+                id="btn-admin-back-user"
+                class="btn-hero-nav"
+                onclick="showView('view-user')"
+              >
+                Trang người dùng
+              </button>
+              <button
+                type="button"
+                id="btn-admin-logout"
+                class="btn-hero-logout"
+                onclick="handleLogout()"
+              >
+                Đăng xuất
+              </button>
+            </div>
+          </div>
+          <h1>Bảng Điều Khiển Quản Trị - Smart Locker</h1>
+          <p>Giám sát thiết bị ESP32-S3-CAM &amp; điều khiển từ xa</p>
+          <div class="hero-foot">Locker 01</div>
+        </header>
+
+        <!-- 2. Bố cục 2 cột theo sơ đồ khối -->
+        <section class="dashboard-grid">
+          <!-- Cột trái: Thông tin người dùng gần nhất -->
+          <div class="card tenant-card">
+            <div class="card-head">
+              <div class="card-head-left">
+                <div class="ic ic-user"></div>
+                <div>
+                  <h3>Thông tin người dùng gần nhất</h3>
+                  <p>Phiên đăng ký thuê tủ mới nhất trên hệ thống</p>
+                </div>
+              </div>
+              <span id="tenant-status-badge" class="tenant-badge empty">
+                Chưa có dữ liệu
+              </span>
+            </div>
+            <div class="tenant-body">
+              <table class="tenant-table">
+                <tbody>
+                  <tr>
+                    <th>Họ và tên</th>
+                    <td id="tenant-name">--</td>
+                  </tr>
+                  <tr>
+                    <th>Số điện thoại</th>
+                    <td id="tenant-phone">--</td>
+                  </tr>
+                  <tr>
+                    <th>Thời gian đăng ký</th>
+                    <td id="tenant-time">--</td>
+                  </tr>
+                  <tr>
+                    <th>Trạng thái phiên</th>
+                    <td id="tenant-session-status">--</td>
+                  </tr>
+                  <tr>
+                    <th>Mã phiên</th>
+                    <td id="tenant-session-id">--</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Cột phải: Khối trạng thái gộp (trên) + 2 nút điều khiển (dưới) -->
+          <div class="right-col">
+            <!-- Khối trên: Gom trạng thái tủ, cửa, kết nối thiết bị -->
+            <div class="card">
+              <div class="card-head">
+                <div class="card-head-left">
+                  <div class="ic ic-status"></div>
+                  <div>
+                    <h3>Trạng thái tủ, cửa &amp; kết nối thiết bị</h3>
+                    <p>Đồng bộ trực tiếp từ Adafruit IO</p>
+                  </div>
+                </div>
+              </div>
+              <div class="status-list">
+                <div class="status-item">
+                  <div class="status-item-top">
+                    <span>Trạng thái tủ</span>
+                    <div class="ic ic-blue"></div>
+                  </div>
+                  <div id="admin-locker-state" class="status-item-val blue">
+                    --
+                  </div>
+                </div>
+
+                <div class="status-item">
+                  <div class="status-item-top">
+                    <span>Cửa tủ</span>
+                    <div class="ic ic-gray"></div>
+                  </div>
+                  <div id="admin-door-status" class="status-item-val">--</div>
+                </div>
+
+                <div class="status-item">
+                  <div class="status-item-top">
+                    <span>Kết nối thiết bị</span>
+                    <div class="ic ic-green"></div>
+                  </div>
+                  <div id="admin-device-status" class="status-item-val green">
+                    --
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Khối dưới: 2 thẻ chức năng Mở khóa khẩn cấp & Thu hồi tủ -->
+            <div class="action-grid">
+              <div class="card action-card action-card-danger">
+                <div>
+                  <div class="action-top">
+                    <div class="ic ic-red"></div>
+                    <h4>Mở khóa khẩn cấp</h4>
+                  </div>
+                  <p class="action-desc" style="margin-top: 8px">
+                    Mở chốt cửa từ xa khi hỗ trợ khách. Không làm mất quyền của
+                    người thuê hiện tại.
+                  </p>
+                </div>
+                <button
+                  id="btn-emergency-unlock"
+                  class="btn btn-danger btn-full"
+                >
+                  Mở khóa khẩn cấp
+                </button>
+              </div>
+
+              <div class="card action-card action-card-revoke">
+                <div>
+                  <div class="action-top">
+                    <div class="ic ic-amber"></div>
+                    <h4>Thu hồi tủ</h4>
+                  </div>
+                  <p class="action-desc" style="margin-top: 8px">
+                    Kết thúc phiên hiện tại, gửi lệnh xóa Face và đưa tủ về
+                    trạng thái sẵn sàng.
+                  </p>
+                </div>
+                <button id="btn-revoke-locker" class="btn btn-warning btn-full">
+                  Thu hồi tủ
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Bảng nhật ký sự kiện -->
+        <section class="card">
+          <div class="log-head">
+            <div class="log-title">
+              <div class="ic ic-log"></div>
+              <span>Nhật ký sự kiện (Event Logs)</span>
+            </div>
+            <button id="btn-refresh-logs" class="btn btn-success">
+              Làm mới nhật ký
+            </button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Thời gian</th>
+                <th>Tác nhân</th>
+                <th>Hành động</th>
+                <th>Kết quả</th>
+                <th>Mã phiên</th>
+              </tr>
+            </thead>
+            <tbody id="logs-body">
+              <tr>
+                <td colspan="5">Đang tải nhật ký...</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
       </div>
+    </div>
 
-      <section class="card" id="return-section">
-        <h3><span class="step green">02</span> Xác nhận trả tủ</h3>
-        <p class="sub">
-          Sau khi mở tủ lấy hết đồ, vui lòng bấm xác nhận bên dưới trước khi
-          đóng cửa
-        </p>
-        <button
-          id="btn-confirm-empty"
-          class="btn success"
-          onclick="handleConfirmEmpty()"
-        >
-          Đã lấy hết đồ
-        </button>
-        <p id="return-hint" class="note"></p>
-      </section>
-
-      <footer class="note">Liên hệ nhóm 12 nếu tủ gặp vấn đề</footer>
-    </main>
-    <script src="/js/user.js"></script>
+    <script src="/js/app.js"></script>
   </body>
 </html>

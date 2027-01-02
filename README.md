@@ -37,30 +37,22 @@ Dự án môn học **Internet of Things (IoT)** – Mô hình tủ khóa thông
 
 ```text
 smart-locker-backend/
-├── public/                     # Mã nguồn Frontend (Web User, Admin & Login)
+├── public/                   # Mã nguồn Frontend hợp nhất (Single Page Application)
 │   ├── css/
-│   │   ├── admin_style.css     # Giao diện trang Quản trị (Desktop)
-│   │   ├── login_style.css     # Giao diện trang Đăng nhập Admin
-│   │   └── user_style.css      # Giao diện trang Người dùng (Mobile-first)
+│   │   └── style.css         # Giao diện cho User, Login & Admin phân vùng theo #view-*
 │   ├── js/
-│   │   ├── admin.js            # Logic giám sát, cảnh báo 30s/24h, mở khẩn cấp, tải nhật ký
-│   │   ├── login.js            # Logic xác thực đăng nhập Quản trị viên
-│   │   └── user.js             # Logic đăng ký, đếm ngược 30s, trả tủ (Luồng A), cảnh báo cửa
-│   ├── admin.html              # Trang Web Admin (http://localhost:3000/admin)
-│   ├── index.html              # Trang Web User (http://localhost:3000)
-│   └── login.html              # Trang Đăng nhập Admin (http://localhost:3000/login)
-├── .env.example                # Tệp mẫu cấu hình biến môi trường (sao chép thành .env khi chạy)
-├── .gitignore                  # Danh sách tệp bỏ qua khi đẩy lên Git (.env, node_modules, locker.db)
-├── adafruitService.js          # Module giao tiếp HTTPS/REST API với Adafruit IO
-├── database.js                 # Khởi tạo cơ sở dữ liệu SQLite (locker.db)
-├── package.json                # Khai báo thư viện phụ thuộc của Node.js
-├── package-lock.json           # Khóa phiên bản chính xác các thư viện cài đặt
-├── README.md                   # Tài liệu hướng dẫn dự án
-├── server.js                   # Máy chủ Express chính, xác thực Admin & REST API
-└── syncWorker.js               # Tác vụ chạy ngầm đồng bộ 5 feed Cloud <-> SQLite (chu kỳ 8s)
+│   │   └── app.js            # Logic điều hướng SPA, đồng bộ 1s, đăng ký, trả tủ & quản trị
+│   └── index.html            # Tệp HTML chứa 3 màn hình (#view-user, #view-login, #view-admin)
+├── .env.example              # Tệp mẫu cấu hình biến môi trường (sao chép thành .env khi chạy)
+├── .gitignore                # Danh sách tệp bỏ qua khi đẩy lên Git (.env, node_modules, locker.db)
+├── adafruitService.js        # Module giao tiếp HTTPS/REST API v2 với Adafruit IO
+├── database.js               # Khởi tạo cơ sở dữ liệu SQLite (locker.db)
+├── package.json              # Khai báo thư viện phụ thuộc của Node.js
+├── package-lock.json         # Khóa phiên bản chính xác các thư viện cài đặt
+├── README.md                 # Tài liệu hướng dẫn dự án
+├── server.js                 # Máy chủ Express chính, định tuyến SPA, xác thực Admin & REST API
+└── syncWorker.js             # Tác vụ chạy ngầm đồng bộ dữ liệu Cloud <-> SQLite (chu kỳ 7s)
 ```
-
-_(Ghi chú: Tệp `.env`, thư mục `node_modules/` và cơ sở dữ liệu `locker.db` chỉ tồn tại trên máy cục bộ và được tự động loại trừ bởi `.gitignore` khi đẩy lên GitHub)._
 
 ---
 
@@ -187,7 +179,45 @@ Hệ thống giao tiếp thông qua 6 feed ở chế độ **Private** trên Ada
 
 ---
 
-## 8. Danh sách thành viên nhóm 12
+## 8. Triển khai (Deploy) Web lên Render
+
+Hệ thống được triển khai dưới dạng **Web Service** trên [Render](https://render.com) để cung cấp đường dẫn HTTPS công khai (tiện cho người dùng quét mã QR bằng điện thoại và quản trị viên truy cập từ xa).
+
+### 8.1. Chuẩn bị mã nguồn trên GitHub
+
+1. Đảm bảo toàn bộ thay đổi mới nhất đã được commit và đẩy lên nhánh `main` trên GitHub.
+2. Kiểm tra `.gitignore` đã loại trừ `.env`, `node_modules/` và `*.db` để tránh lộ khóa bảo mật lên kho lưu trữ.
+
+### 8.2. Tạo và cấu hình Web Service trên Render
+
+1. Đăng nhập Render → chọn **New +** → **Web Service**.
+2. Kết nối tài khoản GitHub và chọn repository `smart-locker-backend`.
+3. Điền các thông số cấu hình:
+   - **Environment / Runtime:** `Node`
+   - **Branch:** `main`
+   - **Build Command:** `npm install`
+   - **Start Command:** `node server.js`
+   - **Instance Type:** `Free`
+4. Tại mục **Environment Variables**, thêm đầy đủ 6 biến môi trường sau:
+   - `AIO_USERNAME`: Tên tài khoản Adafruit IO
+   - `AIO_KEY`: Active Key của Adafruit IO (bảo mật, không đưa lên GitHub)
+   - `ADMIN_USERNAME`: Tài khoản đăng nhập trang Quản trị (mặc định `admin` nếu bỏ trống)
+   - `ADMIN_PASSWORD`: Mật khẩu đăng nhập trang Quản trị (mặc định `admin123` nếu bỏ trống)
+   - `NODE_VERSION`: Phiên bản Node.js chạy trên Render (để đảm bảo tương thích với các thư viện trong `package.json`)
+   - `TZ`: Múi giờ hệ thống (ví dụ `Asia/Ho_Chi_Minh`) để các mốc thời gian lưu vào SQLite (`datetime('now', 'localtime')`) và hiển thị trên bảng nhật ký đúng giờ Việt Nam
+     _(Không cần tự đặt `PORT` vì Render sẽ tự cấp biến môi trường này)._
+5. Nhấn **Create Web Service** và chờ quá trình Build & Deploy hoàn tất (`Live`).
+
+### 8.3. Lưu ý khi vận hành trên gói Render Free
+
+- **Cập nhật tự động:** Mỗi khi `git push` code mới lên nhánh `main`, Render sẽ tự động build và cập nhật lại trang Web.
+- **Cơ sở dữ liệu tạm thời:** Gói miễn phí sử dụng ổ đĩa tạm (ephemeral filesystem). Khi server tự "ngủ" sau 15 phút không có truy cập hoặc khi deploy lại, tệp `locker.db` cũ sẽ bị xóa và được `database.js` tự động tạo lại từ đầu (đủ dùng cho kiểm thử và demo đồ án). Nếu cần lưu lịch sử vĩnh viễn lâu dài, có thể chuyển sang Cloud Database độc lập như PostgreSQL (Supabase/Neon).
+- **Tạo mã QR:** Dùng chính đường dẫn HTTPS Render cấp (dạng `https://<ten-service>.onrender.com`) để tạo mã QR dán lên tủ.
+- **Giữ server luôn thức (Keep-alive):** Nhóm cấu hình tác vụ Cron để tự động ping (gửi yêu cầu HTTP GET) đến đường dẫn web mỗi 10 phút nhằm tránh việc gói Render Free tự chuyển sang chế độ ngủ sau 15 phút không có truy cập.
+
+---
+
+## 9. Danh sách thành viên nhóm 12
 
 | STT | Họ và tên       |   MSSV   |
 | :-: | :-------------- | :------: |

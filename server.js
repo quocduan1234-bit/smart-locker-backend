@@ -13,6 +13,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+const INDEX_FILE = path.join(__dirname, "public", "index.html");
+
 // ============================================================================
 // CẤU HÌNH XÁC THỰC QUẢN TRỊ VIÊN (ADMIN AUTHENTICATION)
 // ============================================================================
@@ -63,31 +65,35 @@ function requireAdminApi(req, res, next) {
 }
 
 // ============================================================================
-// CẤU HÌNH PHỤC VỤ TỆP TĨNH & ĐỊNH TUYẾN GIAO DIỆN (FRONTEND)
+// CẤU HÌNH PHỤC VỤ TỆP TĨNH & ĐỊNH TUYẾN GIAO DIỆN SPA (FRONTEND)
 // ============================================================================
-// Chặn truy cập trực tiếp /admin.html nếu chưa đăng nhập
+// Chuyển hướng các đường dẫn .html cũ sang tuyến SPA (đặt trước express.static)
 app.get("/admin.html", requireAdminPage, (req, res) => {
   res.redirect("/admin");
 });
 
-app.use(express.static(path.join(__dirname, "public")));
-
-// Đường dẫn gốc: http://localhost:3000/ -> Mở Web User
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+app.get("/login.html", (req, res) => {
+  res.redirect("/login");
 });
 
-// Đường dẫn đăng nhập: http://localhost:3000/login
+app.use(express.static(path.join(__dirname, "public")));
+
+// Đường dẫn gốc: http://localhost:3000/ -> Mở giao diện SPA (mặc định Web User)
+app.get("/", (req, res) => {
+  res.sendFile(INDEX_FILE);
+});
+
+// Đường dẫn đăng nhập: http://localhost:3000/login -> Mở SPA ở màn hình Login
 app.get("/login", (req, res) => {
   if (isAdminAuthenticated(req)) {
     return res.redirect("/admin");
   }
-  res.sendFile(path.join(__dirname, "public", "login.html"));
+  res.sendFile(INDEX_FILE);
 });
 
-// Đường dẫn quản trị: http://localhost:3000/admin (bắt buộc đăng nhập)
+// Đường dẫn quản trị: http://localhost:3000/admin -> Mở SPA ở màn hình Admin (bắt buộc đăng nhập)
 app.get("/admin", requireAdminPage, (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "admin.html"));
+  res.sendFile(INDEX_FILE);
 });
 
 const PORT = process.env.PORT || 3000;
@@ -104,7 +110,7 @@ function logEvent(sessionId, actor, action, result) {
 // API ĐĂNG NHẬP / ĐĂNG XUẤT ADMIN
 // ============================================================================
 app.post("/api/admin/login", (req, res) => {
-  const { username, password } = req.body;
+  const { username, password } = req.body || {};
 
   if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
     logEvent("ADMIN_SESSION", "ADMIN", "ADMIN_LOGIN", "FAILED");
@@ -172,6 +178,7 @@ app.get("/api/locker/status", (req, res) => {
         );
       }
     }
+
     const doorOpenOverdue =
       isDeviceOnline && isDoorOpen && openDurationSec >= 30;
 
@@ -270,7 +277,7 @@ app.get("/api/locker/status", (req, res) => {
 
 // 2. API: Người dùng quét mã QR và đăng ký sử dụng
 app.post("/api/register", (req, res) => {
-  const { user_name, phone_number } = req.body;
+  const { user_name, phone_number } = req.body || {};
   if (!user_name || !phone_number) {
     return res
       .status(400)
@@ -281,6 +288,9 @@ app.post("/api/register", (req, res) => {
     `SELECT * FROM lockers WHERE locker_id = 'locker_01'`,
     async (err, locker) => {
       if (err) return res.status(500).json({ error: err.message });
+      if (!locker) {
+        return res.status(404).json({ error: "Không tìm thấy tủ." });
+      }
       if (locker.current_state !== "AVAILABLE") {
         return res
           .status(400)
@@ -311,8 +321,9 @@ app.post("/api/register", (req, res) => {
         `INSERT INTO sessions (session_id, user_name, phone_number, status, start_time) VALUES (?, ?, ?, 'PENDING', datetime('now', 'localtime'))`,
         [sessionId, user_name, phone_number],
         async (insertErr) => {
-          if (insertErr)
+          if (insertErr) {
             return res.status(500).json({ error: insertErr.message });
+          }
 
           db.run(
             `UPDATE lockers SET current_state = 'REGISTERING', current_session_id = ? WHERE locker_id = 'locker_01'`,
@@ -357,7 +368,7 @@ app.post("/api/register", (req, res) => {
 
 // 3. API: Người dùng bấm xác nhận "Đã lấy hết đồ" khi trả tủ (Luồng A)
 app.post("/api/return/confirm-empty", (req, res) => {
-  const { session_id } = req.body;
+  const { session_id } = req.body || {};
 
   if (!session_id) {
     return res.status(400).json({
@@ -382,6 +393,15 @@ app.post("/api/return/confirm-empty", (req, res) => {
       if (locker.current_state !== "OCCUPIED") {
         return res.status(400).json({
           error: "Tủ hiện không ở trạng thái đang sử dụng.",
+        });
+      }
+
+      // Chặn xác nhận trả tủ qua Web nếu thiết bị đang ngoại tuyến (offline)
+      const isOnline = (locker.device_status || "").toLowerCase() === "online";
+      if (!isOnline) {
+        return res.status(400).json({
+          error:
+            "Thiết bị đang ngoại tuyến (offline). Không thể xác nhận trả tủ lúc này.",
         });
       }
 
@@ -442,7 +462,7 @@ app.post("/api/return/confirm-empty", (req, res) => {
 
 // 4. API: Admin gửi lệnh mở khóa khẩn cấp (đã bảo vệ bằng requireAdminApi)
 app.post("/api/admin/unlock", requireAdminApi, async (req, res) => {
-  const { reason } = req.body;
+  const { reason } = req.body || {};
 
   const commandPayload = {
     command_id: uuidv4(),
@@ -524,9 +544,9 @@ app.get("/api/admin/download-db", requireAdminApi, (req, res) => {
 // ============================================================================
 app.listen(PORT, () => {
   console.log(`Server đang chạy tại: http://localhost:${PORT}`);
-  console.log(`- Web User:   http://localhost:${PORT}`);
-  console.log(`- Web Login:  http://localhost:${PORT}/login`);
-  console.log(`- Web Admin:  http://localhost:${PORT}/admin`);
+  console.log(`- Web SPA (User):  http://localhost:${PORT}`);
+  console.log(`- Web SPA (Login): http://localhost:${PORT}/login`);
+  console.log(`- Web SPA (Admin): http://localhost:${PORT}/admin`);
 
   startSyncWorker(7000);
 });
